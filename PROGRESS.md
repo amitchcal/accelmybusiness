@@ -8,7 +8,7 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 | 1 Governance & Business Brain | Local implementation complete | US-1.1–1.3 and US-2.1–2.3; hosted acceptance pending. |
 | 2 Research, offers, funnels, pages | Local implementation complete | US-3.1–3.3 and US-4.1–4.3; hosted acceptance pending. |
 | 3 Paid acquisition | Local implementation complete | US-5.1–5.3; hosted and live platform acceptance pending. |
-| 4 SEO/GEO/content | In progress | US-6.1–6.2 local implementation; US-6.3–6.4 pending. |
+| 4 SEO/GEO/content | In progress | US-6.1–6.3 local implementation; US-6.4 pending. |
 | 5 CRM/automation/payments | Pending | US-7.1–7.4 |
 | 6 Analytics/reporting/QA | Pending | US-8.1–8.2 |
 
@@ -150,3 +150,11 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 239 automated tests passed (11 new), strict TypeScript, production build and four HTTP smoke checks passed. US-6.1 GitHub Actions CI passed. Chromium binary remains unavailable.
 - Actual Tier 2 inference/PII integration, semantic answer relevance and true standalone test, independent fact/original-data and full vocabulary/rich-result verification, live deployment/ranking/citation, durable reviewer workflow, hosted Auth/PostgREST and interactive browser acceptance pending.
 - Next: US-6.3 1-to-12 Mother-Content & Video Script Factory.
+
+## US-6.3: Mother-content and video script factory (local implementation)
+- Local one-shot SQL template package tied to exact active Business Brain brand release ID/hash/version, brand audience/tone guidance and coarse tone mode. Brief/transcript excerpts, optional actual source timecodes, estimated assembly timeline, default/custom banned phrase checks, held source gaps and conservative private-data screening.
+- Exactly 12 distinct draft assets: HRRS YouTube, four looped Reels/Shorts, carousel, community poll, five-frame story sequence, WhatsApp draft, blog intro, CapCut/Premiere estimated editing plan and companion social caption (twelfth because the story lists 11 grouped deliverables). Unique hook, single generated CTA and rationale, source indexes and day offset; supplied factual text preserved.
+- Atomic immutable package plus mother anchor and 12 tenant-scoped content_calendar rows, idempotent exact request key, role-qualified RLS, database hash and child integrity check, audited owner/admin/manager review. Approval blocked for gaps, stale brand or tampering. Internal planning only: 11 distribution assets get dates over seven days, edit plan remains undated. No external jobs or publication.
+- 251 automated tests passed (12 new), strict TypeScript, production build and four HTTP smoke checks passed. US-6.2 GitHub Actions CI passed. Chromium binary unavailable.
+- Tier 2/3 inference, nuanced brand/audience adaptation, semantic source/factual/CTA/hype validation, actual video ingest/sync/render/NLE project generation, central outbound approval/opt-in and scheduling integrations, hosted Auth/PostgREST and browser acceptance remain pending.
+- Next: US-6.4 Local SEO, Google Business Profile (GBP) & Review Workflow.

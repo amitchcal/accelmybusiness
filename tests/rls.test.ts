@@ -946,3 +946,78 @@ describe("US-6.2 GEO content draft and reviewer authorization",()=>{
    await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation in ('geo_read','geo_review')")).rows.length).toBe(4);
  });
 });
+
+describe("US-6.3 mother content, exact brand release and internal calendar",()=>{
+ async function getBrand(){await asUser(alice);const v=(await db.query<{r:import("../lib/content/model").State}>("select public.list_content_factory($1) r",[wsA])).rows[0].r;expect(v.brand).not.toBeNull();return v.brand!;}
+ const input=async(key:string)=>{const {contentInput}=await import("./content-fixture");return contentInput(await getBrand(),"60000000-0000-0000-0000-"+key.padStart(12,"0"));};
+ type P=import("../lib/content/model").Package;
+ type M=import("../lib/content/model").Mutation;
+ async function create(x:import("../lib/content/model").Input,user=alice,w=wsA){await asUser(user);return (await db.query<{r:M|null}>("select public.create_content_package($1,$2::jsonb) r",[w,JSON.stringify(x)])).rows[0].r;}
+ async function valid(key:string){const x=await input(key);const r=await create(x);expect(r?.outcome).toBe("ok");if(r?.outcome!=="ok")throw Error("create failed");return {x,p:r.package};}
+ async function review(p:P,decision="approve",user=alice,h=p.payload_hash,checked=true){await asUser(user);return (await db.query<{r:M|null}>("select public.review_content_package($1,$2,$3,$4,$5) r",[wsA,p.id,h,decision,checked])).rows[0].r;}
+ async function schedule(p:P,user=alice,h=p.payload_hash){await asUser(user);return (await db.query<{r:M|null}>("select public.schedule_content_package($1,$2,$3,current_date+1) r",[wsA,p.id,h])).rows[0].r;}
+ it("creates exactly twelve unique calendar assets plus internal anchor, uses supplied facts and active brand",async()=>{
+   const {p}=await valid("1");
+   const {TYPES,DEFAULT_BANNED}=await import("../lib/content/model");
+   expect(p.status).toBe("draft");expect(p.result_json.assets.map(a=>a.kind)).toEqual([...TYPES]);expect(p.calendar).toHaveLength(12);expect(p.calendar.every(c=>c.status==="draft"&&c.planned_for===null)).toBe(true);
+   expect(new Set(p.result_json.assets.map(a=>a.hook)).size).toBe(12);expect(p.result_json.assets.every(a=>a.hook&&a.cta&&a.reason&&a.script.includes(a.cta))).toBe(true);expect(p.result_json.gaps).toEqual([]);
+   expect(p.result_json.brandGuidance.tone).toBe((await getBrand()).tone);expect(p.brand_hash).toBe((await getBrand()).hash);
+   const reels=p.result_json.assets.filter(a=>a.kind.startsWith("reel_"));expect(reels.every(a=>a.script.endsWith("Loop back: "+a.hook))).toBe(true);
+   expect(p.result_json.assets[0].script).toContain("12 example items");expect(p.result_json.assets.find(a=>a.kind==="carousel")?.script).toContain("Slide 6");expect(p.result_json.assets.find(a=>a.kind==="story_sequence")?.script).toContain("Frame 5");
+   expect(p.result_json.bannedTerms).toEqual(expect.arrayContaining([...DEFAULT_BANNED,"magic trick"]));
+   const time=p.result_json.estimatedTimeline;expect(time[1].sourceStartSec).toBe(10);expect(time[1].sourceEndSec).toBe(24);expect(time.every((v,i)=>v.endSec>v.startSec&&(i===0?v.startSec===0:v.startSec===time[i-1].endSec))).toBe(true);
+   await asUser(alice);expect((await db.query("select id from public.content_calendar where package_id=$1",[p.id])).rows).toHaveLength(13);
+ });
+ it("idempotent request, conflict on changed input and stale or foreign brand",async()=>{
+   const {x,p}=await valid("2");const retry=await create(x);expect(retry?.outcome==="ok"&&retry.package.id).toBe(p.id);
+   expect(await create({...x,topic:"Changed"})).toMatchObject({outcome:"conflict"});
+   expect(await create({...x,requestKey:"60000000-0000-0000-0000-000000000003",brandHash:"a".repeat(64)})).toMatchObject({outcome:"conflict"});
+   expect(await create({...x,requestKey:"60000000-0000-0000-0000-000000000004",brandId:"60000000-0000-0000-0000-000000000099"})).toMatchObject({outcome:"conflict"});
+ });
+ it("topic-only and hype-containing source drafts save twelve but cannot approve; no prohibited public wording",async()=>{
+   const x=await input("5");const bare=await create({...x,segments:[],sourceRef:"",mode:"brief"});expect(bare?.outcome).toBe("ok");
+   if(bare?.outcome!=="ok")throw Error("draft failed");expect(bare.package.calendar).toHaveLength(12);expect(bare.package.result_json.gaps).not.toHaveLength(0);expect(await review(bare.package)).toMatchObject({outcome:"blocked"});
+   const y=await input("6");y.segments[0].text="This is a guaranteed miracle and magic trick.";const r=await create(y);expect(r?.outcome).toBe("ok");if(r?.outcome!=="ok")throw Error("draft failed");
+   expect(r.package.result_json.assets.every(a=>!/guaranteed|miracle|magic trick/i.test(a.script))).toBe(true);expect(r.package.result_json.gaps).not.toHaveLength(0);expect(await review(r.package)).toMatchObject({outcome:"blocked"});
+   expect(await create({...await input("7"),topic:"Guaranteed results"})).toMatchObject({outcome:"invalid"});
+ });
+ it("rejects private data, invalid timing and direct forged payloads",async()=>{
+   const x=await input("8");x.segments[0].text="Contact fake@example.test to ask.";expect(await create(x)).toMatchObject({outcome:"invalid"});
+   const y=await input("9");y.segments[1].startSec=11;expect(await create(y)).toMatchObject({outcome:"invalid"});
+   expect(await create({...await input("10"),authorized:false} as unknown as import("../lib/content/model").Input)).toMatchObject({outcome:"invalid"});
+ });
+ it("exact owner/manager review before internal date planning, no external schedule for editing plan or mother",async()=>{
+   const {p}=await valid("11");expect(await schedule(p)).toMatchObject({outcome:"blocked"});expect(await review(p,"approve",alice,"b".repeat(64))).toMatchObject({outcome:"conflict"});expect(await review(p,"approve",alice,p.payload_hash,false)).toMatchObject({outcome:"invalid"});
+   const a=await review(p,"approve","30000000-0000-0000-0000-000000000005");expect(a?.outcome).toBe("ok");if(a?.outcome!=="ok")throw Error("review failed");expect(a.package.calendar.every(c=>c.status==="approved")).toBe(true);
+   expect(await review(p)).toMatchObject({outcome:"conflict"});
+   const r=await schedule(a.package);expect(r?.outcome).toBe("ok");if(r?.outcome!=="ok")throw Error("planning failed");
+   expect(r.package.status).toBe("scheduled");expect(r.package.calendar.filter(c=>c.status==="scheduled")).toHaveLength(11);expect(r.package.calendar.find(c=>c.asset_type==="edit_plan")).toMatchObject({status:"approved",planned_for:null});expect(new Set(r.package.calendar.filter(c=>c.planned_for).map(c=>c.planned_for)).size).toBe(7);
+   expect(await schedule(r.package)).toMatchObject({outcome:"blocked"});
+ });
+ it("denies unauthorized roles and cross-workspace reads/writes; verifies child row tamper gate and immutable package",async()=>{
+   const {x,p}=await valid("12");
+   expect(await create(x,bob,wsA)).toBeNull();expect(await review(p,"approve",viewer)).toBeNull();expect(await schedule(p,bob)).toBeNull();
+   await asUser(bob);expect((await db.query("select id from content_packages where id=$1",[p.id])).rows).toEqual([]);expect((await db.query("select id from content_calendar where package_id=$1",[p.id])).rows).toEqual([]);
+   await asUser(viewer);expect((await db.query("select id from content_calendar where package_id=$1",[p.id])).rows).toEqual([]);
+   await asUser(alice);await expect(db.query("update content_calendar set script='tampered' where package_id=$1",[p.id])).rejects.toThrow();await expect(db.query("update content_packages set status='approved' where id=$1",[p.id])).rejects.toThrow();
+   await sql("reset role");await expect(db.query("update content_packages set input_json='{}' where id=$1",[p.id])).rejects.toThrow();
+   await db.query("update content_calendar set script='tampered' where package_id=$1 and asset_type='reel_1'",[p.id]);expect(await review(p)).toMatchObject({outcome:"conflict"});
+ });
+ it("assigned editor creates and reads drafts but cannot approve or plan dates",async()=>{
+   const x=await input("16");await sql("reset role");
+   await db.query("insert into public.workspace_members(agency_id,workspace_id,user_id,role) values($1,$2,$3,'editor')",[agencyA,wsA,bob]);
+   try{const r=await create(x,bob);expect(r?.outcome).toBe("ok");if(r?.outcome!=="ok")throw Error("editor draft failed");
+     expect((await db.query("select id from content_calendar where package_id=$1",[r.package.id])).rows).toHaveLength(13);
+     expect(await review(r.package,"approve",bob)).toBeNull();expect(await schedule(r.package,bob)).toBeNull();
+   }finally{await sql("reset role");await db.query("delete from public.workspace_members where workspace_id=$1 and user_id=$2",[wsA,bob]);}
+ });
+ it("rejects exact draft and does not schedule; new active release invalidates old approvals",async()=>{
+   const {p}=await valid("13");const r=await review(p,"reject");expect(r?.outcome==="ok"&&r.package.status).toBe("rejected");expect(await schedule(p)).toMatchObject({outcome:"blocked"});
+   const {p:old}=await valid("14");const a=await review(old);expect(a?.outcome).toBe("ok");
+   await asUser(alice);const b=(await db.query<{answers:Answers}>("select answers from brain_releases where workspace_id=$1 and status='active'",[wsA])).rows[0].answers;
+   const submitted=(await db.query<{r:BrainMutation}>("select public.submit_workspace_brain($1,$2::jsonb) r",[wsA,JSON.stringify({...b,brand_tone:"Friendly and conversational, with plain language."})])).rows[0].r;expect(submitted.outcome).toBe("ok");if(submitted.outcome!=="ok")throw Error("brand submit failed");
+   const next=(await db.query<{r:BrainMutation}>("select public.review_workspace_brain($1,$2,'publish',$3) r",[wsA,submitted.release.id,submitted.release.content_hash])).rows[0].r;expect(next.outcome).toBe("ok");
+   expect(await schedule(old)).toMatchObject({outcome:"conflict"});
+   const {p:fresh}=await valid("15");expect(fresh.result_json.voiceMode).toBe("conversational");expect(fresh.brand_id).not.toBe(old.brand_id);
+ });
+});
