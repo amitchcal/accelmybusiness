@@ -8,7 +8,7 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 | 1 Governance & Business Brain | Local implementation complete | US-1.1–1.3 and US-2.1–2.3; hosted acceptance pending. |
 | 2 Research, offers, funnels, pages | Local implementation complete | US-3.1–3.3 and US-4.1–4.3; hosted acceptance pending. |
 | 3 Paid acquisition | Local implementation complete | US-5.1–5.3; hosted and live platform acceptance pending. |
-| 4 SEO/GEO/content | Pending | US-6.1–6.4 |
+| 4 SEO/GEO/content | In progress | US-6.1 local audit; US-6.2–6.4 pending. |
 | 5 CRM/automation/payments | Pending | US-7.1–7.4 |
 | 6 Analytics/reporting/QA | Pending | US-8.1–8.2 |
 
@@ -134,3 +134,11 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 218 automated checks passed (11 new), strict TypeScript, production build, four HTTP smoke checks passed. US-5.2 GitHub Actions CI passed. Local Chromium unavailable.
 - Normalized templates require manual mapping; no actual platform dedup verification, external causal diagnosis, live API/MCP, hosted Auth/PostgREST or interactive browser acceptance. The GST assumption follows US-1.2. Epic 5 locally implemented, not production accepted.
 - Next: US-6.1 Technical SEO & AI-Crawler (GEO) Audit Engine.
+
+## US-6.1: Technical SEO & AI-crawler (GEO) audit engine (local implementation)
+- Single-page public HTTPS snapshot intake and opt-in workspace-host-allowlisted crawler. Robots first, dedicated user agent, checked DNS-pinned public IPv4, TLS, no redirects or credentials, bounded requests and process-local throttling. Live network disabled by default and not tested.
+- Five crawler directives, HTTP response, noindex/none, canonical, title, meta description, H1/H2, bounded static HTML text inspection, and basic JSON-LD context/type/selected property checks. Optional independent JS-disabled-browser, index, AI citation and authority observations, p75 LCP/INP/CLS with date/scope/device; unknown is not imputed. Four pillar scores of known checks with coverage; maximum five prioritized findings.
+- Exact report hash/30-minute HMAC workspace receipt, owner/admin/manager review attestation before server-generated text report export. No raw evidence retention, durable review history, inference or outbound delivery. Separate server key required for export.
+- 228 automated checks passed (10 new); strict TypeScript, production build and four HTTP smoke checks passed. US-5.3 GitHub Actions CI passed. Chromium executable unavailable.
+- Actual browser JS-disabled rendering, full site crawl, live network security acceptance, full schema validation and rich-result eligibility, independent field/index/citation integrations, distributed rate limits, durable review history, Tier 1 inference, hosted Auth/PostgREST and interactive browser acceptance pending.
+- Next: US-6.2 Answer-First Content & Schema Generator (with Chunk Test).

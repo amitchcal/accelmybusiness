@@ -4,7 +4,7 @@ AI Digital Marketing & Growth Agency Operating System (original specification na
 
 ## Recovery and development status
 
-The recovered specification contains 25 stories in eight epics. No previous source code was found. The repository contains the locally tested foundation and initial US-1.1 workspace isolation, US-1.2 unit economics and US-1.3 human approval queue (simulation-only), and US-2.1 versioned Business Brain (local lexical retrieval), US-2.2 Prompt & Skill Vault (local preview), US-2.3 privacy review (simulation-only), US-3.1 DEPTH research (local evidence packet), US-3.2 STACK Offer Studio (internal review), US-3.3 PATH Funnel Studio (planning only), US-4.1 Landing Page Studio (inert drafts), US-4.2 Micro-Tool Studio (verified local embed export), US-4.3 Compliance Auditor (internal preflight), US-5.1 Meta Campaign Studio (planning and centralized review), US-5.2 Google Ads Studio (draft planning and gated CSV export), and US-5.3 Funnel Diagnostics (local CSV evidence and tracking QA) implementations, not a production system.
+The recovered specification contains 25 stories in eight epics. No previous source code was found. The repository contains the locally tested foundation and initial US-1.1 workspace isolation, US-1.2 unit economics and US-1.3 human approval queue (simulation-only), and US-2.1 versioned Business Brain (local lexical retrieval), US-2.2 Prompt & Skill Vault (local preview), US-2.3 privacy review (simulation-only), US-3.1 DEPTH research (local evidence packet), US-3.2 STACK Offer Studio (internal review), US-3.3 PATH Funnel Studio (planning only), US-4.1 Landing Page Studio (inert drafts), US-4.2 Micro-Tool Studio (verified local embed export), US-4.3 Compliance Auditor (internal preflight), US-5.1 Meta Campaign Studio (planning and centralized review), US-5.2 Google Ads Studio (draft planning and gated CSV export), US-5.3 Funnel Diagnostics (local CSV evidence and tracking QA), and US-6.1 SEO/GEO Audit (single-page evidence and gated report) implementations, not a production system.
 
 - [Complete story vault](docs/recovery/AccelYourBusiness_User_Stories_and_Master_Build_Prompt.txt)
 - [Recovery provenance](docs/recovery/README_Recovery_Handoff.md)
@@ -23,6 +23,7 @@ The recovered specification contains 25 stories in eight epics. No previous sour
 - [Meta campaign and creative studio](docs/META_STUDIO.md)
 - [Google Search, PMax and negative keyword studio](docs/GOOGLE_ADS_STUDIO.md)
 - [Tracking QA and funnel leak diagnostics](docs/DIAGNOSTICS.md)
+- [Technical SEO and AI-crawler audit](docs/SEO_AUDIT.md)
 - [Progress and release gates](PROGRESS.md)
 - [Foundation architecture and limitations](docs/FOUNDATION.md)
 

@@ -1,0 +1,5 @@
+import {initialObservations,type Input,type Evidence} from "../lib/seo/model";
+export const url="https://client.example.com/services";
+export const html=`<!doctype html><html lang="en"><head><title>Service overview</title><meta name="description" content="A helpful overview"><link rel="canonical" href="/services"><script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Sample"}</script><script>let a = "<h1>fake</h1>";</script></head><body><h1>Service overview</h1><h2>What is included?</h2><p>${"Public sample information ".repeat(30)}</p><div hidden>Hidden secret</div><style>.x{display:none}</style><template>Template fake</template><!-- <h1>fake</h1> --></body></html>`;
+export const evidence:Evidence={status:200,html,robotsStatus:200,robots:"User-agent: *\nDisallow: /private\nUser-agent: OAI-SearchBot\nDisallow: /\nAllow: /services$",xRobots:""};
+export const seoInput=():Input=>({url,mode:"snapshot",acknowledged:true,evidence:{...evidence},observations:initialObservations(),vitals:null});

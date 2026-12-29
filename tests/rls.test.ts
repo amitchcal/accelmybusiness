@@ -920,3 +920,16 @@ describe("US-5.3 scoped diagnostics source and recommendation-only CSV API",()=>
    await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation like 'diagnostics_%'")).rows.length).toBeGreaterThanOrEqual(3);
  });
 });
+
+describe("US-6.1 SEO audit access and client review role",()=>{
+ it("permits assigned editors to prepare but not review; denies viewer, foreign and anonymous",async()=>{
+   const access=async(user:string,id:string,review:boolean)=>{await asUser(user);return (await db.query<{r:{role:string}|null}>("select public.seo_workspace_access($1,$2) r",[id,review])).rows[0].r;};
+   expect(await access(alice,wsA,true)).toMatchObject({role:"owner"});
+   expect(await access("30000000-0000-0000-0000-000000000004",wsA,true)).toMatchObject({role:"admin"});
+   expect(await access("30000000-0000-0000-0000-000000000005",wsA,true)).toMatchObject({role:"manager"});
+   expect(await access(bob,wsB,false)).toMatchObject({role:"editor"});
+   expect(await access(bob,wsB,true)).toBeNull();expect(await access(bob,wsA,false)).toBeNull();expect(await access(viewer,wsA,false)).toBeNull();expect(await access(alice,wsA2,false)).toBeNull();
+   await asUser("","anon");await expect(db.query("select public.seo_workspace_access($1,false)",[wsA])).rejects.toThrow();
+   await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation in ('seo_read','seo_review')")).rows.length).toBe(4);
+ });
+});
