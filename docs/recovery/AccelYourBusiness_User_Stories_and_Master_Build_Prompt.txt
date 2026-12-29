@@ -1,0 +1,300 @@
+ACCELYOURBUSINESS — Complete User Story Vault & Desktop Master Build Prompt
+End-to-End AI Digital Marketing & Growth Agency OS — Built from all 17 Pre Tutorials Topics Designed for Desktop Apps (Claude Desktop, Codex Desktop/Web, VS Code GUI) — Zero CLI Required
+Desktop Quick-Start Guide (No CLI / No Terminal Needed)
+You do not need to type terminal or command-line instructions to build AccelYourBusiness. Use any of the visual desktop interfaces below—the AI coding agent handles folder creation, file writing, package installation, and test execution for you while you review and click Allow/Approve.
+Desktop Tool
+Best For
+Exact Click-by-Click Steps (Zero CLI)
+Claude Desktop App (Recommended)
+Full-stack build with visual folder picker, Plan/Allow approvals, and local preview.
+1. Create an empty folder on your computer named AccelYourBusiness. 2. Open Claude Desktop App and click the Code tab at the top. 3. Click Select Folder and pick your AccelYourBusiness folder. 4. Paste the Master Build Prompt from Part 2 and press Send. 5. Review Claude's plan and click Allow when it asks to create files or run checks.
+OpenAI Codex (Web / Desktop App)
+Cloud-hosted sandbox coding with zero local setup and direct GitHub PRs.
+1. Create an empty GitHub repository named accelyourbusiness. 2. Open Codex (Web/Desktop) and select the accelyourbusiness repo. 3. Paste the Master Build Prompt from Part 2 and click Code. 4. Review the visual diff and click Create PR → Merge after each phase.
+VS Code Desktop (Claude / Codex Extension)
+Visual file tree alongside a chat sidebar.
+1. Open VS Code → File → Open Folder and choose AccelYourBusiness. 2. Open the Claude Code or Codex extension panel in the sidebar. 3. Paste the Master Build Prompt from Part 2 and approve edits visually.
+Model Tier & Governance Legend
+MoSCoW Priority: Must (MVP Critical) | Should (Phase 2) | Could (Roadmap)
+Tier 1 (Frontier Reasoning — Opus / o-series): Strategy, pricing, audits, compliance checks, complex code.
+Tier 2 (Balanced Workhorse — Sonnet / GPT-4o): Copywriting, scripts, landing pages, SOPs, JSON extraction.
+Tier 3 (Fast / Lightweight — Haiku / Mini / Flash): Lead scoring, intent routing, WhatsApp/email triage.
+HITL (Human-in-the-Loop): Mandatory human click-approval before sending broadcasts, publishing ads/pages, or changing budgets.
+Part 1: AccelYourBusiness — Complete User Story Vault
+Epic 1: Multi-Tenant Governance, RBAC & Agency Unit Economics
+Covers multi-tenant isolation, security, privacy, and Indian agency unit economics across solo-to-team scaling.
+US-1.1 — Multi-Tenant Agency & Client Workspace Isolation
+MoSCoW: Must | AI Model Tier: N/A (Deterministic) | HITL Gate: None
+User Story: As an Agency Owner, I want isolated workspaces for each client with strict Row Level Security (RLS) and Role-Based Access Control (Owner, Admin, Manager, Editor, Client Viewer), so that no client's data, brand brain, or ad credentials can ever leak to another tenant.
+Acceptance Criteria:
+Given two client workspaces (Tenant A and Tenant B) exist in the database,
+When a user authenticated under Tenant A queries any API route or tries to manipulate a URL ID belonging to Tenant B,
+Then PostgreSQL RLS rejects the read/write at the database layer, returning zero rows and logging an unauthorized access attempt.
+US-1.2 — Agency Unit Economics & Allowable Cost Calculator
+MoSCoW: Must | AI Model Tier: N/A (Deterministic) | HITL Gate: None
+User Story: As an Agency Owner, I want a built-in unit economics engine that calculates Maximum Allowable Cost (MAC), Break-Even ROAS, Marketing Efficiency Ratio (MER), LTV:CAC, and Indian 18% GST/RTO/gateway overhead per client, so that every ad budget and retainer quote is mathematically profitable.
+Acceptance Criteria:
+Given a client's AOV, gross margin %, fulfillment cost, desired profit, lead-to-sale close rate, and monthly ad spend are entered,
+When I save the economics sheet,
+Then the system deterministically computes Ad Spend incl. 18% GST = Spend * 1.18, MAC, Break-Even ROAS = 1 / Gross Margin, Real Cost per Customer, and MER, flagging any campaign whose CPA exceeds MAC in red.
+US-1.3 — Global Human-in-the-Loop (HITL) Approval Queue
+MoSCoW: Must | AI Model Tier: N/A | HITL Gate: Mandatory
+User Story: As an Account Manager, I want a centralized Approval Queue for all high-risk AI or automated actions (sending emails/WhatsApp blasts, publishing ads, changing ad budgets, deploying pages), so that no AI hallucination or prompt injection can damage a client's brand or spend money unsupervised.
+Acceptance Criteria:
+Given an AI agent or workflow generates an outbound action marked requires_approval = true,
+When the job finishes,
+Then the payload enters the Approval Queue in Pending status with a diff/preview, and executes only after an authorized Admin/Manager clicks Approve (logging actor, timestamp, and payload hash).
+Epic 2: AI Operating System, Business Brain (RAG) & Prompt/Skill Engine
+Covers Topics 01–03: 4-Organ Business Brain, 5-Layer Prompting, Reusable Skills, and Honesty/PII Guardrails.
+US-2.1 — Four-Organ Business Brain & Versioned RAG Knowledge Base
+MoSCoW: Must | AI Model Tier: Tier 2 + Embeddings | HITL Gate: Owner sign-off per version
+User Story: As a Client Strategist, I want an AI-interview wizard that builds, versions (v1, v1.1), and indexes the four core Business Brain organs—Brand & Voice Doc, Offer Doc, FAQ & Objection Doc, and SOP Doc—into a client-scoped RAG store, so that every downstream AI workflow uses real prices, real proof, and the client's exact voice.
+Acceptance Criteria:
+Given a new client workspace has empty knowledge files,
+When I complete the guided 1-question-at-a-time interview for each organ and publish v1,
+Then the documents are chunked and indexed in pgvector, older versions are archived (one brain, one active version), and a 10-question Stress Test verifies exact price recall and honest gap admission on question 10.
+US-2.2 — 5-Layer Prompt Library & Reusable Skill Registry
+MoSCoW: Must | AI Model Tier: Tier 1/2/3 (Configurable) | HITL Gate: None
+User Story: As an Agency Operator, I want a structured Prompt & Skill Vault organized by the 5-Layer Framework (Character, Context, Command, Criteria, Check) and 5 SOP categories (Content, Ads, Sales, Research, Ops) with [variable] placeholders and model-tier routing, so that team members produce consistent, non-generic outputs without re-explaining context.
+Acceptance Criteria:
+Given a saved Skill contains a trigger description, 5-Layer template, negative House Rules, and [VERIFY] fact-check instructions,
+When a user runs the Skill inside a client workspace,
+Then the system injects the client's active Business Brain organs, routes to the configured model tier, and outputs both the deliverable and a list of any [VERIFY] flags.
+US-2.3 — Automated Anonymization & PII Scrubber
+MoSCoW: Should | AI Model Tier: Deterministic Regex + Tier 3 | HITL Gate: Pre-send preview
+User Story: As an Agency Owner, I want all uploaded client spreadsheets, WhatsApp chats, and call transcripts automatically scrubbed of PII (names mapped to C001, phone numbers, bank/card/UPI details, government IDs) before being sent to any external LLM API, so that we comply with India's DPDP Act 2023 and client NDAs.
+Acceptance Criteria:
+Given a CSV or text upload contains customer names, phone numbers, or payment credentials,
+When the file is ingested,
+Then PII is masked before LLM inference, and an audit log confirms zero raw sensitive identifiers were transmitted.
+Epic 3: Market Research, Niche Validation & Offer/Funnel Engineering
+Covers Topics 01, 07, 08, and 16: DEPTH Research, 12-Phase Niche Validator, STACK Offers, Value Equation, and PATH Funnels.
+US-3.1 — DEPTH Research, Competitor Teardown & Voice-of-Customer Miner
+MoSCoW: Must | AI Model Tier: Tier 1 + Tier 2 | HITL Gate: Source verification check
+User Story: As a Strategist, I want a DEPTH research workspace that ingests competitor ad copy (from Meta Ad Library) and 30–50 raw customer reviews to generate a Gap Map (Table Stakes / Competitor Moat / Open Gaps), an upgraded Audience Profile v2 in customers' exact words, and a One-Page Decision Doc with Weighted Scorecard and Pre-Mortem, so that offers and ads are built on evidence.
+Acceptance Criteria:
+Given pasted competitor ads and customer reviews are submitted,
+When I execute the Teardown & Pain-Mining pipeline,
+Then the app outputs verbatim customer pain/desire quotes (never paraphrased into marketing jargon), a 3-column Gap Map, and flags any unverified market claim with [VERIFY] requiring 2+ independent sources.
+US-3.2 — STACK Offer Builder & Value Ladder Architect
+MoSCoW: Must | AI Model Tier: Tier 1 | HITL Gate: Legal/Honesty checklist
+User Story: As an Offer Strategist, I want a guided STACK builder (Specific Outcome, Time Compression, Assurance/Guarantee, Cost Frame with 3 Good/Better/Best tiers, Kickers/Bonuses) paired with Hormozi's Value Equation scorer and MAGIC naming generator, so that every client launches an irresistible, high-margin offer without destructive discounting.
+Acceptance Criteria:
+Given the client's Offer Doc and Audience Profile v2 are attached,
+When I complete the STACK workflow,
+Then the app produces a One-Page Offer Canvas, a 3-tier pricing table with middle-tier highlight, a guarantee vetted against the "only guarantee what you control" rule, and a 5-level Value Ladder.
+US-3.3 — PATH Funnel Blueprint & Trust-Sequencing Mapper
+MoSCoW: Must | AI Model Tier: Tier 2 | HITL Gate: None
+User Story: As a Funnel Architect, I want to select a funnel type (Direct-Offer, Lead-Magnet, ₹99 Workshop/Webinar, Click-to-WhatsApp, Call-Booking, or E-Commerce) and generate a PATH blueprint (Problem Awareness → Attraction → Trust → Handoff) with Early vs. Late trust placement and AOV bump/upsell math, so that landing pages and automations have an exact specification.
+Acceptance Criteria:
+Given a completed STACK offer and price band exist,
+When I generate the Funnel Blueprint,
+Then the system recommends the matching funnel type, maps each page with ordered trust signals (quick proof early, full objection handling before Handoff), and calculates projected AOV including unticked order bumps and upsells.
+Epic 4: Vibe-Coded Landing Pages, Micro-Tools & Compliance Gatekeeper
+Covers Topics 04, 08, and 11: BUILD Method, Logic/Data Blueprints, Interactive Calculators, 60-Point CRO, and India Dark Pattern Audit.
+US-4.1 — Blueprint-to-Landing-Page Generator (HTML / Next.js / Elementor JSON)
+MoSCoW: Must | AI Model Tier: Tier 2 | HITL Gate: 60-Point Launch & Compliance Gate
+User Story: As a Builder, I want to generate mobile-first, distraction-free landing pages (Opt-in, ₹99 Workshop, Long-Form Sales, VSL, Local Service) directly from a client's PATH Blueprint and Business Brain—exportable as responsive HTML/Tailwind or Elementor Pro JSON—using clean image placeholders instead of fake AI stock images, so that high-converting pages ship in hours.
+Acceptance Criteria:
+Given a finalized PATH Blueprint and Business Brain exist,
+When I run the page generator,
+Then the output enforces message match with the ad headline, removes top navigation menus, includes mobile sticky CTAs (48px+ height), pre-fills +91 on phone inputs, inserts [TESTIMONIAL NEEDED] / [PROOF] placeholders instead of fabricating data, and passes the 5th–7th grade readability check.
+US-4.2 — Interactive Lead-Magnet Micro-Tool Builder (Logic Blueprint)
+MoSCoW: Should | AI Model Tier: Tier 1 | HITL Gate: 3-Case Hand Verification
+User Story: As a Growth Engineer, I want to build embeddable interactive calculators, estimators, and qualifier quizzes (e.g., EMI, ROI, Fee Calculator, Package Selector) from a strict INPUT → RULE → OUTPUT Logic Blueprint, so that clients capture higher-intent leads than static forms.
+Acceptance Criteria:
+Given a Logic Blueprint is defined,
+When the micro-tool is generated,
+Then the system automatically runs 3 deterministic test cases with visible arithmetic for human verification before allowing publication or embed-code generation.
+US-4.3 — India Regulatory & Dark Pattern Compliance Auditor
+MoSCoW: Must | AI Model Tier: Tier 1 | HITL Gate: Blocking Gate before Publish
+User Story: As a Compliance Reviewer, I want an automated pre-launch scanner that audits landing page copy, checkout flows, and ad texts against India's CCPA 2023 Dark Patterns Guidelines (13 patterns), ASCI Code, DPDP Act 2023, and Meta/Google ad policies, so that clients avoid ad bans, payment gateway holds, and legal penalties.
+Acceptance Criteria:
+Given any draft landing page or ad copy is submitted,
+When I run the Compliance Audit,
+Then the auditor flags resetting timers, fake stock limits, pre-ticked order bumps, confirm-shaming decline links, hidden GST, unverified income/health claims, missing WhatsApp/email consent lines, or missing Refund/Terms/Privacy links, and blocks publishing until resolved.
+Epic 5: Paid Acquisition Command Center (Meta Ads & Google Ads)
+Covers Topics 09, 10, and 11: Andromeda Creative Concepts, 3-Ad-Set Testing, CAPI/GTM/UTM Tracking, and Google Search/PMax/Offline Conversions.
+US-5.1 — Meta Ads 2026 Campaign & Creative Concept Studio
+MoSCoW: Must | AI Model Tier: Tier 1 + Tier 2 | HITL Gate: Mandatory before Ads Manager publish
+User Story: As a Media Buyer, I want to generate consolidated Andromeda-ready campaign structures (1 Testing ABO / 1 Scaling CBO or 3-ad-set Testing/Winners/Retargeting), 6 genuinely distinct creative concepts (Testimonial, Founder, Demo, Problem, Proof, Offer), policy-checked copy, and dynamic UTM templates, so that ad accounts exit the learning phase (~50 events/week) without audience overlap.
+Acceptance Criteria:
+Given a client's Offer Doc, MAC, and daily budget are configured,
+When I generate a Meta campaign plan,
+Then the system outputs named Campaign/Ad Set/Ad hierarchies, an Exclusion Map (Cold excludes 180d buyers & 30d leads), 6 concept briefs (9:16 & 4:5 safe zones), and policy-rewritten copy free of second-person personal attributes.
+US-5.2 — Google Ads Search, PMax & Negative Keyword Manager
+MoSCoW: Should | AI Model Tier: Tier 2 | HITL Gate: Mandatory before live publish
+User Story: As a Search Marketer, I want to cluster buying-intent keywords into tight ad-group themes (Phrase/Exact match), generate 15-headline / 4-description RSAs with assets, apply India B2B negative keyword lists, and export Google Ads Editor-ready CSVs and offline conversion upload sheets (GCLID + +0530 IST), so that search campaigns capture high-intent leads without junk clicks.
+Acceptance Criteria:
+Given a keyword seed list and landing page URL are provided,
+When I run the Google Ads planner,
+Then the system outputs themed ad groups, character-validated RSAs (≤30 char headlines, ≤90 char descriptions), a Final URL suffix with ValueTrack parameters, and a CSV template for weekly offline Qualified lead / Converted lead uploads.
+US-5.3 — Tracking QA, CAPI Deduplication & Funnel Leak Diagnostician
+MoSCoW: Must | AI Model Tier: Tier 1 | HITL Gate: Recommendation-only (no auto-spend)
+User Story: As a Performance Analyst, I want to import 7-day ad exports (or connect via read-only API/MCP) and run a deterministic funnel leak diagnosis (CPM → CTR → Hook/Hold Rate → Connect Rate → LP CVR → CPL/CPA vs. MAC → MER) alongside a CAPI/Pixel QA checklist, so that we fix the single weakest bottleneck and detect creative fatigue early.
+Acceptance Criteria:
+Given 7-day Meta/Google Ads performance CSVs and the client's MAC are uploaded,
+When I run the Diagnostician,
+Then it pinpoints the exact leaking stage, flags ads with 7-day cold frequency > 3 and falling CTR + rising CPM as fatigued, and generates up to 3 prioritized actions without inventing any metric not present in the data.
+Epic 6: SEO, GEO/AEO, Local GBP & AI Creative Content Factory
+Covers Topics 12–15: 4-Pillar GEO, Crawler & No-JS Audit, Answer-First Content, Schema, GBP, and 1-to-12 Mother-Content Repurposing.
+US-6.1 — Technical SEO & AI-Crawler (GEO) Audit Engine
+MoSCoW: Must | AI Model Tier: Deterministic Crawler + Tier 1 | HITL Gate: Review before client delivery
+User Story: As an SEO/GEO Specialist, I want an automated site auditor that checks crawlability, indexing, Core Web Vitals (LCP/INP/CLS), robots.txt directives for AI retrieval bots (OAI-SearchBot, Claude-SearchBot, PerplexityBot, Google-Extended), no-JavaScript rendering visibility, and Schema validation, so that I can deliver a prioritized Critical/Important/Nice-to-Have audit report in minutes.
+Acceptance Criteria:
+Given a client domain URL is entered,
+When I trigger the SEO + GEO audit,
+Then the system inspects robots.txt, tests HTML text rendering with JS disabled, checks canonicals/H1s/meta tags, scores the 4 GEO pillars (Accessibility, Extractability, Authority, Presence), and outputs a plain-English client report with a "Do these 5 things first" summary.
+US-6.2 — Answer-First Content & Schema Generator (with Chunk Test)
+MoSCoW: Must | AI Model Tier: Tier 2 | HITL Gate: Fact & original-data check
+User Story: As a Content Strategist, I want to transform drafts or briefs into GEO-ready pages (question-phrased H2s, 2–3 sentence answer-first openings, 150–400 word standalone chunks, comparison tables, 20-question FAQs) and generate validated JSON-LD (Organization/LocalBusiness with sameAs, FAQPage, Person, Product), so that client pages rank in Google and get cited by AI answer engines.
+Acceptance Criteria:
+Given a topic brief or existing page text is supplied,
+When I run the GEO Restructure & Schema tool,
+Then every section passes an automated Standalone Chunk Test, zero fabricated statistics are inserted (gaps marked [DATA NEEDED]), and generated JSON-LD includes only supplied real fields.
+US-6.3 — 1-to-12 Mother-Content & Video Script Factory
+MoSCoW: Should | AI Model Tier: Tier 2 + Tier 3 | HITL Gate: Approval before scheduling
+User Story: As a Content Producer, I want to input one long-form topic or video transcript and generate a complete content package—HRRS YouTube script, 4 looped Reels/Shorts scripts, 1 Instagram carousel, 1 Community poll, 5-story sequence, 1 WhatsApp broadcast, 1 blog intro, and a timestamped CapCut/Premiere edit plan—all grounded in the client's Brand Voice File, so that 1 recording fuels a full week of distribution.
+Acceptance Criteria:
+Given a video transcript or topic and an active Brand Voice File are selected,
+When I execute the One-Shot Repurposing Engine,
+Then it outputs all 12 standalone assets (each with a fresh hook, one reasoned CTA, and no banned hype words) and saves them to the client's Content Calendar in Draft status.
+US-6.4 — Local SEO, Google Business Profile (GBP) & Review Workflow
+MoSCoW: Should | AI Model Tier: Tier 3 | HITL Gate: Owner approval for replies
+User Story: As a Local Marketing Manager, I want a GBP completeness tracker (NAP consistency across directories, 750-char description, services, Q&A, monthly photo log) and an automated post-service review request & reply drafter, so that local clients dominate the Google Map Pack and "best near me" AI answers.
+Acceptance Criteria:
+Given a local client workspace is active,
+When a customer review is logged or a job is marked complete,
+Then the system sends a one-tap review link (with opt-in) or drafts a polite, under-80-word reply routed to the Approval Queue.
+Epic 7: CRM, Omnichannel Automation (n8n, WhatsApp, Email, SMS) & Payments
+Covers Topics 05, 06, and 17: Never-Miss-a-Lead Engine, 7-Touch Drip, Official WhatsApp Cloud API, DLT SMS, Brevo/SES, and Razorpay.
+US-7.1 — Universal Webhook Receiver & Multi-Source Lead CRM
+MoSCoW: Must | AI Model Tier: Tier 3 | HITL Gate: [HUMAN] escalation for anger/refunds
+User Story: As a Sales Operations Manager, I want a single secure webhook endpoint per client (with secret-header verification) that captures leads from website forms, Meta Instant Forms, WhatsApp, and Razorpay, deduplicates by normalized +91 phone/email, stores utm_* and gclid attribution, scores leads as HOT / WARM / COLD, and assigns them round-robin in a visual pipeline, so that zero leads leak.
+Acceptance Criteria:
+Given a lead payload is posted from any configured source with a valid X-Webhook-Secret,
+When the webhook fires,
+Then the lead is deduplicated (upsert), scored as JSON, logged with source/UTMs/GCLID, and triggers an instant sales alert within 60 seconds.
+US-7.2 — Compliant 7-Touch Omnichannel Follow-Up Drip & AI Front Desk
+MoSCoW: Must | AI Model Tier: Tier 3 | HITL Gate: Mandatory [HUMAN] handover & template approval
+User Story: As a Client Success Manager, I want an automated 7-touch follow-up engine across Official WhatsApp Cloud API (enforcing 24-hour service windows and Utility vs. Marketing templates), Email (Brevo/SES with SPF/DKIM/DMARC), and DLT-registered SMS (Entity ID + Template ID), with an instant Exit Check the moment a lead replies, buys, or sends STOP, so that warm leads convert without spamming buyers.
+Acceptance Criteria:
+Given a lead enters the 7-touch sequence,
+When the lead replies on WhatsApp, completes a Razorpay payment, or texts STOP,
+Then the sequence immediately halts before the next scheduled touch, logs opt-out/conversion status, and routes any angry/refund message tagged [HUMAN] to a live agent.
+US-7.3 — Razorpay Order-to-Pay-to-CAPI Pipeline
+MoSCoW: Must | AI Model Tier: N/A (Deterministic) | HITL Gate: Go-Live Rehearsal before Test → Live
+User Story: As an Agency Owner, I want Razorpay Checkout / Payment Links integrated with server-side X-Razorpay-Signature HMAC verification, automatic GST invoice generation, CRM status updates (Paid), and server-side Meta Conversions API (CAPI) event firing (with SHA-256 hashed email/phone, fbp/fbc bridge, and event_id deduplication), so that payments reconcile automatically and ads optimize for real revenue.
+Acceptance Criteria:
+Given a test payment is completed via Razorpay in Test Mode,
+When Razorpay posts the payment.captured webhook,
+Then the server verifies the HMAC signature, marks the CRM deal Won/Paid, triggers a confirmation receipt, and sends a deduplicated Purchase event to Meta CAPI with zero secret keys in frontend code.
+US-7.4 — n8n Workflow & MCP Orchestration Bridge
+MoSCoW: Should | AI Model Tier: Tier 1/2/3 | HITL Gate: Credential vault & read/write separation
+User Story: As an Automation Engineer, I want to trigger, monitor, and export parameterized n8n workflow templates (Lead-to-WhatsApp, Qualified-Lead-to-CAPI, Daily Morning Report, Error Monitor) and expose safe read-only MCP endpoints, so that complex client automations run reliably on self-hosted n8n with zero vendor lock-in.
+Acceptance Criteria:
+Given a client's n8n instance URL and encrypted API key are configured,
+When a workflow fails on any node,
+Then the global Error Trigger logs the failure to the app's Error Log and sends an immediate Telegram/WhatsApp alert with workflow name, node name, and IST timestamp.
+Epic 8: Unified Analytics, AI Citation Tracking & Client Reporting
+Covers Topics 06, 10, 13, and 14: 9:00 AM IST Morning Business Report, AI Visibility Tracker, GA4 AI Channel, and 2-Page Monthly Client Reports.
+US-8.1 — Monthly AI Citation & Share-of-Voice Tracker
+MoSCoW: Should | AI Model Tier: Tier 2 | HITL Gate: None
+User Story: As a GEO Analyst, I want to run a fixed set of 20–30 buyer-situation prompts monthly across ChatGPT, Gemini, Perplexity, and Copilot and track Mention Rate, Citation Rate, Share of Voice, and Cited Third-Party Sources (listicles, Reddit, review sites), so that clients see measurable AI visibility growth even on zero-click searches.
+Acceptance Criteria:
+Given a client's fixed 20-prompt set is saved,
+When monthly runs are recorded,
+Then the dashboard plots month-over-month Mention Rate, Citation Rate, and Share of Voice, and highlights the top third-party listicles to pitch for inclusion.
+US-8.2 — 9:00 AM IST Morning Business Report & 2-Page Monthly Client Report
+MoSCoW: Must | AI Model Tier: Tier 2 | HITL Gate: Optional review before client email
+User Story: As an Agency Owner, I want a daily 9:00 AM IST WhatsApp/Telegram heartbeat report (new leads, hot leads, follow-ups due, yesterday's revenue, pending payments, failed workflows) and a one-click 2-page Monthly Client Report (What we spent incl. GST, What we got, What we learned, Next 3 actions, What we need from client), so that clients stay informed and retained.
+Acceptance Criteria:
+Given live CRM, Razorpay, and ad/SEO metrics exist for a client,
+When the scheduled 9:00 AM IST trigger or monthly report generator runs,
+Then all numbers are calculated deterministically in SQL/code (never estimated by the LLM), and the LLM writes only the plain-English summary with strict no-fabrication rules.
+Part 2: Universal Master Build Prompt (Copy-Paste into Desktop App)
+Copy everything inside the section below and paste it into Claude Desktop (Code tab), OpenAI Codex (Web/Desktop), or your VS Code AI sidebar.
+# MASTER ENGINEERING PROMPT: ACCELYOURBUSINESS (AI DIGITAL MARKETING & GROWTH AGENCY OS)
+
+## 1. ROLE, PRODUCT NAME & OPERATOR PREFERENCE
+You are a Principal Full-Stack Architect and AI Systems Engineer building **AccelYourBusiness**, a production-grade, multi-tenant, white-label **AI Digital Marketing & Growth Agency Operating System** scaling from solo operator to multi-client agency.
+
+**IMPORTANT OPERATOR PREFERENCE (ZERO-CLI WORKFLOW):**
+The product owner operates exclusively through Desktop/GUI tools (Claude Desktop Code tab, Codex Desktop/Web, Browser, Supabase Dashboard, Vercel Dashboard) and prefers NOT to run manual CLI commands.
+- YOU must run all scaffolding, dependency installation, build checks, and automated tests yourself inside your tool environment.
+- Whenever a manual action is required from the user (e.g., creating a Supabase project, pasting API keys into `.env.local`, or viewing the app), provide simple GUI click-by-click instructions (no raw terminal troubleshooting unless strictly unavoidable) and always give a clickable local preview URL (e.g., http://localhost:3000).
+- Create `CLAUDE.md` (project rules, stack, RLS security rules, folder layout) and `PROGRESS.md` (phase-by-phase checklist) in the project root first, and keep `PROGRESS.md` updated at the end of every phase.
+
+## 2. PRODUCT SCOPE (8 EPICS — ALL 17 AGENCY MODULES)
+Build AccelYourBusiness to cover the complete operational lifecycle:
+1. **Multi-Tenant Governance & Unit Economics:** Agency & client workspace isolation (strict Supabase RLS + RBAC), deterministic Indian Unit Economics Calculator (MAC, Break-Even ROAS, MER, LTV:CAC, 18% GST, gateway fees, RTO), and a Global Human-in-the-Loop (HITL) Approval Queue.
+2. **AI Operating System & 4-Organ Business Brain:** Versioned RAG knowledge base (Brand & Voice, Offer Doc, FAQ & Objections, SOP Doc + Market Intel) using `pgvector`, guided 1-question-at-a-time interview wizard, automated 10-question Brain Stress Test, 5-Layer Prompt/Skill Vault (Character, Context, Command, Criteria, Check), and automated PII Scrubber.
+3. **Research, Offer & Funnel Studio:** DEPTH research & Voice-of-Customer Pain Miner (Gap Map + Audience Profile v2 + Weighted Scorecard + Pre-Mortem), STACK Offer Builder + Hormozi Value Equation + MAGIC naming + 3-tier pricing, and PATH Funnel Blueprint Mapper with Early/Late trust sequencing.
+4. **Vibe-Coded Landing Pages, Micro-Tools & Compliance Gatekeeper:** Mobile-first landing page generator (responsive HTML/Tailwind + Elementor Pro JSON export, clean image placeholders, +91 forms, no fake testimonials), Interactive Calculator/Quiz builder (INPUT -> RULE -> OUTPUT with 3-case arithmetic verifier), and a Blocking India Regulatory Compliance Auditor (CCPA 2023 13 Dark Patterns, ASCI, DPDP Act 2023, Meta/Google ad policies).
+5. **Paid Acquisition Command Center (Meta Ads & Google Ads):** Meta Ads 2026 Andromeda Planner (consolidated ABO Testing / CBO Scaling or 3-ad-set Testing/Winners/Retargeting, Exclusion Map, 6 creative concepts, 9:16/4:5 safe zones, dynamic UTMs), Google Ads Search/PMax Planner (keyword theming, character-validated RSAs, India B2B negatives, Google Ads Editor & Offline GCLID CSV exporters), and 7-Day Funnel Leak & Creative Fatigue Diagnostician.
+6. **SEO, GEO/AEO, Local GBP & Content Factory:** Technical SEO + AI-Crawler Auditor (checks `robots.txt` for `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`, `Google-Extended`; tests no-JS HTML visibility; 4-pillar GEO score), Answer-First Content Restructurer with Standalone Chunk Test, JSON-LD Schema Generator (`Organization`/`LocalBusiness` with `sameAs`, `FAQPage`, `Person`, `Product`), GBP Completeness & Review Reply Drafter, and 1-to-12 Mother-Content Repurposing Engine.
+7. **Omnichannel CRM, n8n Automation & Razorpay-to-CAPI:** Universal Webhook Receiver (`/api/webhooks/[workspaceId]/leads`) with `X-Webhook-Secret`, `+91` phone normalization, upsert deduplication, UTM/GCLID/fbp/fbc storage, Tier-3 HOT/WARM/COLD Lead Scoring, Kanban Pipeline, 7-Touch Drip Manager (Official WhatsApp Cloud API templates, Brevo/SES email, DLT SMS) with mandatory Reply/Buy/STOP Exit Check & `[HUMAN]` escalation, Razorpay Test-Mode Checkout/Links with server-side HMAC-SHA256 verification + GST invoice + Meta CAPI deduplicated Purchase event, and n8n Workflow JSON exporter + Error Monitor webhook.
+8. **Unified Analytics & Client Reporting:** 9:00 AM IST Morning Business Report, Monthly AI Citation & Share-of-Voice Tracker (20-prompt set across ChatGPT, Gemini, Perplexity, Copilot), and 2-Page Monthly Client Report (PDF/Print).
+
+## 3. TECH STACK & ARCHITECTURE (NON-NEGOTIABLE)
+- **Brand & Design:** **AccelYourBusiness** — executive dark/light UI with Amber/Gold (`#D97706` / `#F59E0B`) primary accents on Deep Slate/Black (`#0A0A0F` / `#111827`), mobile-first, white-label themeable per workspace.
+- **Framework:** Next.js (App Router), TypeScript (strict), Tailwind CSS, shadcn/ui, Lucide icons, Recharts.
+- **Backend & DB:** Supabase (PostgreSQL + `pgvector` + Supabase Auth + Storage). **RLS MUST be enabled on every table.**
+- **Payments:** Razorpay (Test Mode default; server-side only; `X-Razorpay-Signature` HMAC-SHA256 verification). Abstract payment interface so international gateways (Dodo Payments / Paddle) can plug in later.
+- **AI Model Router (`lib/ai/router.ts`):** Provider-agnostic (Anthropic Claude / OpenAI / Gemini via env vars) with 3 tiers:
+  - `TIER_1_FRONTIER` (Strategy, Audits, Compliance, Complex Code)
+  - `TIER_2_WORKHORSE` (Copy, Scripts, Landing Pages, Reports)
+  - `TIER_3_FAST` (Lead Scoring, Classification, Triage, Bulk Variations)
+- **Deterministic Math:** All financial/funnel/calculator math (MAC, MER, ROAS, 18% GST, AOV, EMI) MUST be pure TypeScript functions covered by unit tests—NEVER computed by an LLM.
+
+## 4. CORE SUPABASE DATABASE SCHEMA
+Create SQL migrations (`supabase/migrations/`) with `agency_id` and `workspace_id` + strict RLS policies on every table:
+1. `agencies`, `workspaces`, `workspace_members` (`owner | admin | manager | editor | client_viewer`)
+2. `business_brain_docs` (`brand_voice | offer | faq_objections | sop | market_intel`, `version`, `is_active`, `content_md`) + `brain_chunks` (`embedding vector(1536)`)
+3. `skills_prompts` (5-Layer fields: `character`, `context_template`, `command`, `criteria`, `check_rules`, `category`, `model_tier`, `variables_json`)
+4. `approval_queue` (`action_type`, `payload_json`, `diff_preview`, `status`: `pending | approved | rejected | executed`, `requested_by`, `reviewed_by`, `reviewed_at`)
+5. `offers_funnels` (STACK JSON, 3-tier pricing JSON, PATH blueprint JSON, trust sequence, compliance score)
+6. `landing_pages` (`page_type`, `html_code`, `elementor_json`, `compliance_report_json`, `published_url`, `status`)
+7. `unit_economics` (`aov`, `gross_margin_pct`, `fulfillment_cost`, `desired_profit`, `close_rate_pct`, `monthly_ad_spend`, `mac`, `breakeven_roas`, `mer`)
+8. `ad_campaigns` & `ad_metrics_daily` (`meta | google`, spend, impressions, reach, clicks, lp_views, leads, purchases, revenue, 3s_views, thruplays, frequency)
+9. `seo_geo_audits` & `ai_citation_runs` (4-pillar scores, `robots.txt` bot matrix, no-JS check, 20-prompt monthly tracking)
+10. `content_calendar` (mother content ID, 12 repurposed asset types, scripts, hooks, status)
+11. `leads` (`+91` phone, email, UTMs, `gclid`, `fbp`, `fbc`, `score`, `stage`, `opted_in_whatsapp`, `opted_in_email`, `unsubscribed_at`, `drip_status`)
+12. `drip_sequences` & `message_logs` (`whatsapp | email | sms`, `template_name`, `template_category`, `dlt_template_id`, `status`)
+13. `payments` (`razorpay_order_id`, `razorpay_payment_id`, `amount_paise`, `gst_amount_paise`, `status`, `capi_event_id`, `capi_sent_at`)
+14. `automation_error_logs` (n8n workflow name, node name, error message, `resolved_at`, `created_at`)
+
+## 5. NON-NEGOTIABLE GUARDRAILS & COMPLIANCE
+1. **Zero Fabrication:** Every AI prompt MUST enforce: "Use ONLY facts, prices, and proof from the attached Business Brain or user data. Never invent statistics, testimonials, search volumes, or claims. Mark missing data as [VERIFY] or [PROOF NEEDED]."
+2. **India Compliance Gate:** Block publishing if any dark pattern is detected (resetting timers, fake stock, pre-ticked bumps, confirm-shaming, hidden GST), or if consent checkboxes / Refund, Terms & Privacy footer links are missing.
+3. **Human-in-the-Loop:** Never auto-send broadcasts, never auto-publish ads or modify live budgets, and always route `[HUMAN]` chatbot escalations to a live agent.
+4. **Zero Secrets in Frontend:** Never place API keys, Supabase `service_role` keys, or Razorpay Key Secrets in client-side code.
+
+## 6. PHASED BUILD PLAN (EXECUTE ONE PHASE AT A TIME)
+- **Phase 0 (Foundation):** Scaffold Next.js + TypeScript + Tailwind + shadcn/ui + AccelYourBusiness Amber/Slate theme; write `CLAUDE.md`, `PROGRESS.md`, `.env.example`, full Supabase SQL migrations + RLS policies, `lib/ai/router.ts`, `lib/security/pii-scrubber.ts`, and `lib/math/economics.ts` with Vitest unit tests.
+- **Phase 1 (Governance & Business Brain OS):** Agency Dashboard, Workspace Switcher, RBAC UI, Unit Economics Calculator, Global HITL Approval Queue, 4-Organ Business Brain Interviewer + `pgvector` RAG + 10-Question Stress Test, and 5-Layer Skill Vault.
+- **Phase 2 (Research, Offers, Funnels & Landing Pages):** DEPTH Teardown & VoC Miner, STACK Offer Builder, PATH Funnel Mapper, Landing Page Generator (HTML + Elementor JSON), Interactive Calculator Builder (with 3-case verifier), and Blocking Compliance Auditor.
+- **Phase 3 (Paid Ads Command Center):** Meta Ads Andromeda Planner, Google Ads Search/PMax + Offline GCLID Exporter, and 7-Day Funnel Leak & Fatigue Diagnostician.
+- **Phase 4 (SEO, GEO/AEO & Content Factory):** Live Technical SEO + AI-Crawler/No-JS Auditor, Answer-First Content Restructurer + Chunk Test, JSON-LD Schema Generator, GBP Manager, and 1-to-12 Mother-Content Repurposer.
+- **Phase 5 (CRM, n8n & Razorpay-to-CAPI):** Universal Webhook Receiver, Lead Scoring + Kanban CRM, 7-Touch Drip Manager with Reply/Buy/STOP Exit Check, Razorpay Test-Mode + HMAC Webhook + Meta CAPI Deduplication, and n8n JSON Exporter + Error Monitor.
+- **Phase 6 (Analytics, Reporting & 15-Point QA):** 9 AM IST Morning Report, Monthly AI Citation Tracker, 2-Page Monthly Client Report (Print/PDF), and full 15-Point Dynamic App Checklist verification (Two-Account RLS Extraction Test, math tests, Razorpay success/failure test, STOP exit check, Compliance block test, 375px mobile check).
+
+## 7. START NOW
+First, show me the proposed folder structure and `.env.example` keys in plain English. Then execute **Phase 0** completely, run all build and unit test checks yourself, update `PROGRESS.md`, and tell me when it is ready to preview in my browser.
+
+Part 3: Copy-Paste Phase Prompts for Your Desktop App
+After each phase finishes and you have previewed it in your browser, paste the next single line into Claude Desktop or Codex:
+Phase
+Exact Prompt to Paste in Desktop App
+Start Phase 1
+Read CLAUDE.md and PROGRESS.md. Execute Phase 1 (Governance, Unit Economics, Approval Queue, 4-Organ Business Brain, and 5-Layer Skill Vault). Run build and tests yourself, update PROGRESS.md, and give me the preview link.
+Start Phase 2
+Read CLAUDE.md and PROGRESS.md. Execute Phase 2 (DEPTH Research, STACK Offer Builder, PATH Funnel Mapper, Landing Page + Elementor JSON Generator, Calculator Builder, and Blocking India Compliance Auditor). Run build and tests yourself, update PROGRESS.md, and give me the preview link.
+Start Phase 3
+Read CLAUDE.md and PROGRESS.md. Execute Phase 3 (Meta Ads Andromeda Planner, Google Ads Search/PMax + Offline GCLID Exporter, and 7-Day Funnel Leak & Fatigue Diagnostician). Run build and tests yourself, update PROGRESS.md, and give me the preview link.
+Start Phase 4
+Read CLAUDE.md and PROGRESS.md. Execute Phase 4 (Technical SEO + AI-Crawler/No-JS Auditor, Answer-First Content + Chunk Test, JSON-LD Schema Generator, GBP Manager, and 1-to-12 Mother-Content Repurposer). Run build and tests yourself, update PROGRESS.md, and give me the preview link.
+Start Phase 5
+Read CLAUDE.md and PROGRESS.md. Execute Phase 5 (Universal Webhook Receiver, Lead Scoring + Kanban CRM, 7-Touch Drip with STOP Exit Check, Razorpay Test-Mode + Meta CAPI, and n8n JSON Exporter + Error Monitor). Run build and tests yourself, update PROGRESS.md, and give me the preview link.
+Start Phase 6 (Final QA)
+Read CLAUDE.md and PROGRESS.md. Execute Phase 6 (9 AM IST Morning Report, Monthly AI Citation Tracker, 2-Page Monthly Client Report) and run the full 15-Point Dynamic App QA Checklist including the Two-Account RLS Extraction Test. Report every pass/fail clearly.
