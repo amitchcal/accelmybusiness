@@ -1,3 +1,6 @@
+import {diagnosticsRequest,type Session as DiagSession} from "../lib/diagnostics/http";
+import type {Access as DiagAccess,Source as DiagSource} from "../lib/diagnostics/model";
+import {diagInput} from "./diagnostics-fixture";
 import {googleRequest,type Session as GoogleSession} from "../lib/google-ads/http";
 import {NEGATIVES as GOOGLE_NEGATIVES,validRSA,type Input as GoogleInput,type Plan as GooglePlan,type State as GoogleState,type Mutation as GoogleMutation,type Submit as GoogleSubmit,type Export as GoogleExport} from "../lib/google-ads/model";
 import {googleInput} from "./google-ads-fixture";
@@ -891,5 +894,29 @@ describe("US-5.2 Google Ads SQL keyword planner, validated creative, and gated p
    expect((await googleRequest(req("POST",wsA,{operation:"submit",id:p.id,expectedHash:p.payload_hash},"https://evil.test"),await session(alice),wsA)).status).toBe(403);
    expect((await googleRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
    await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation like 'google_%'")).rows.length).toBeGreaterThanOrEqual(2);
+ });
+});
+
+describe("US-5.3 scoped diagnostics source and recommendation-only CSV API",()=>{
+ async function session(user:string):Promise<Extract<DiagSession,{kind:"ready"}>>{
+   await asUser(user);const rpc=async<T>(q:string,args:unknown[])=>(await db.query<{r:T|null}>(q,args)).rows[0].r;
+   return {kind:"ready",list:w=>rpc<DiagAccess>("select public.list_diagnostics_context($1) r",[w]),source:(w,id)=>rpc<DiagSource>("select public.get_diagnostics_economics($1,$2) r",[w,id])};
+ }
+ function req(method:string,w:string,body?:unknown,origin="https://app.test"){return new Request("https://app.test/api/workspaces/"+w+"/diagnostics",{method,headers:{origin,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});}
+ async function sourceId(){await asUser(alice);return (await db.query<{r:Sheet}>("select public.save_workspace_economics($1,$2) r",[wsA,JSON.stringify(sample)])).rows[0].r.id;}
+ it("lists authorized saved economics and independently validates exact source before report",async()=>{
+   const id=await sourceId(),s=await session(alice),l=await diagnosticsRequest(req("GET",wsA),s,wsA);expect(l.status).toBe(200);expect(l.headers.get("cache-control")).toContain("no-store");expect((await l.json()).economics.some((e:{id:string})=>e.id===id)).toBe(true);
+   const r=await diagnosticsRequest(req("POST",wsA,{...diagInput(),economicsId:id}),s,wsA);expect(r.status).toBe(200);const b=await r.json();expect(b.autoSpendAllowed).toBe(false);expect(b.report.source).toMatchObject({id,macPaise:calculateSheet(sample).mac,maxLeadCostPaise:calculateSheet(sample).maxLeadCost});expect(b.report.source.hash).toMatch(/^[a-f0-9]{64}$/);expect(b.report.rawDataPersisted).toBe(false);expect(b.report.fatigue[0].status).toBe("flagged");
+ });
+ it("denies cross-workspace source ID, viewer, unassigned, malformed and anonymous requests",async()=>{
+   const id=await sourceId(),x={...diagInput(),economicsId:id};
+   expect((await diagnosticsRequest(req("POST",wsB,x),await session(bob),wsB)).status).toBe(404);
+   expect((await diagnosticsRequest(req("GET",wsA),await session(viewer),wsA)).status).toBe(404);
+   expect((await diagnosticsRequest(req("POST",wsA,x),await session(bob),wsA)).status).toBe(404);
+   expect((await diagnosticsRequest(req("POST",wsA,x,"https://evil.test"),await session(alice),wsA)).status).toBe(403);
+   expect((await diagnosticsRequest(req("POST",wsA,{...x,autoSpend:true}),await session(alice),wsA)).status).toBe(400);
+   expect((await diagnosticsRequest(req("POST",wsA,{...x,metaCsv:"bad"}),await session(alice),wsA)).status).toBe(400);
+   expect((await diagnosticsRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
+   await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation like 'diagnostics_%'")).rows.length).toBeGreaterThanOrEqual(3);
  });
 });

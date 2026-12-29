@@ -7,7 +7,7 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 | 0 Foundation | Local foundation PASS; hosted gate pending | Next.js production build, strict TypeScript, 23 tests (13 utility, 10 database security), migration, routing/redaction/economics modules |
 | 1 Governance & Business Brain | Local implementation complete | US-1.1–1.3 and US-2.1–2.3; hosted acceptance pending. |
 | 2 Research, offers, funnels, pages | Local implementation complete | US-3.1–3.3 and US-4.1–4.3; hosted acceptance pending. |
-| 3 Paid acquisition | In progress | US-5.1–5.2 local planning implementation; US-5.3 pending. |
+| 3 Paid acquisition | Local implementation complete | US-5.1–5.3; hosted and live platform acceptance pending. |
 | 4 SEO/GEO/content | Pending | US-6.1–6.4 |
 | 5 CRM/automation/payments | Pending | US-7.1–7.4 |
 | 6 Analytics/reporting/QA | Pending | US-8.1–8.2 |
@@ -127,3 +127,10 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - Immutable SQL plan and exact hash, central human approval envelope, server-enforced paused Search CSV export (ad groups, keywords, RSAs, negatives; isolated paused campaign prerequisite); two zero-record legacy GCLID weekly conversion templates with +0530 IST metadata. No external connection, real conversion data or live publishing. User must verify actual account template, consent and Editor import.
 - 207 automated checks passed (11 new); strict TypeScript, production build and four HTTP smoke checks passed; Chromium unavailable. US-5.1 GitHub Actions CI passed.
 - Tier 2 AI, semantic clusters/market demand, actual asset/URL/policy validation, hosted Auth/PostgREST, browser checks, actual Google Ads Editor/legacy or enhanced conversion import, account-specific PMax assets, and outbound compliance binding remain pending. Next: US-5.3 Tracking QA, CAPI Deduplication & Funnel Leak Diagnostician.
+
+## US-5.3: Tracking QA, CAPI deduplication and funnel leak diagnostician (local implementation)
+- Strict seven-day normalized Meta/Google CSV intake and exact-window aggregate frequency; optional redacted browser/server event sample and eight manually observed tracking checks. Missing data is never replaced with invented metrics. Role-scoped saved economics access and independent SQL recalculation, denied-access audit.
+- Weighted CPM/CTR/hook/hold/connect/LP CVR/net CPL/gross CPA, independently supplied gross-basis business MER, exact saved MAC and net lead-cost ceiling; ranking heuristic compares days 1–3 and 5–7 or cost breaches. Cold frequency >3 plus both adverse trends flags creative fatigue. At most three advisory actions, request-local SHA-256 report with JSON export; no persistence of imported data or reports, no external inference, no auto-spend.
+- 218 automated checks passed (11 new), strict TypeScript, production build, four HTTP smoke checks passed. US-5.2 GitHub Actions CI passed. Local Chromium unavailable.
+- Normalized templates require manual mapping; no actual platform dedup verification, external causal diagnosis, live API/MCP, hosted Auth/PostgREST or interactive browser acceptance. The GST assumption follows US-1.2. Epic 5 locally implemented, not production accepted.
+- Next: US-6.1 Technical SEO & AI-Crawler (GEO) Audit Engine.
