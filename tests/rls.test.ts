@@ -1,3 +1,6 @@
+import {googleRequest,type Session as GoogleSession} from "../lib/google-ads/http";
+import {NEGATIVES as GOOGLE_NEGATIVES,validRSA,type Input as GoogleInput,type Plan as GooglePlan,type State as GoogleState,type Mutation as GoogleMutation,type Submit as GoogleSubmit,type Export as GoogleExport} from "../lib/google-ads/model";
+import {googleInput} from "./google-ads-fixture";
 import {metaRequest,type Session as MetaSession} from "../lib/meta/http";
 import {CONCEPTS as META_CONCEPTS,allocation as metaAllocation,type Input as MetaInput,type Plan as MetaPlan,type State as MetaState,type Mutation as MetaMutation,type Submit as MetaSubmit,type Gate as MetaGate} from "../lib/meta/model";
 import {metaInput} from "./meta-fixture";
@@ -836,5 +839,57 @@ describe("US-5.1 Meta plan source binding, phased allocation, creative and centr
    expect((await metaRequest(req("POST",wsA,{operation:"submit",id:p.id,expectedHash:p.payload_hash},"https://evil.test"),await session(alice),wsA)).status).toBe(403);
    expect((await metaRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
    await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation like 'meta_%'")).rows.length).toBeGreaterThanOrEqual(3);
+ });
+});
+
+describe("US-5.2 Google Ads SQL keyword planner, validated creative, and gated paused CSV exports",()=>{
+ async function session(user:string):Promise<Extract<GoogleSession,{kind:"ready"}>>{
+   await asUser(user);const rpc=async<T>(q:string,args:unknown[])=>(await db.query<{r:T|null}>(q,args)).rows[0].r;
+   return {kind:"ready",list:w=>rpc<GoogleState>("select public.list_google_ads_studio($1) r",[w]),create:(w,x)=>rpc<GoogleMutation>("select public.create_google_ads_plan($1,$2) r",[w,JSON.stringify(x)]),submit:(w,id,h)=>rpc<GoogleSubmit>("select public.submit_google_ads_plan($1,$2,$3) r",[w,id,h]),export:(w,id,h)=>rpc<GoogleExport>("select public.export_google_ads_plan($1,$2,$3) r",[w,id,h])};
+ }
+ function req(method:string,w:string,body?:unknown,origin="https://app.test"){return new Request("https://app.test/api/workspaces/"+w+"/google-ads",{method,headers:{origin,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});}
+ async function create(x:GoogleInput=googleInput,user=alice,w=wsA){const r=await googleRequest(req("POST",w,{operation:"create",input:x}),await session(user),w);expect(r.status).toBe(201);return (await r.json()).plan as GooglePlan;}
+ async function op(p:GooglePlan,operation:"submit"|"export",user=alice,w=wsA,h=p.payload_hash){return googleRequest(req("POST",w,{operation,id:p.id,expectedHash:h}),await session(user),w);}
+ it("normalizes/deduplicates, tightly clusters lexical buying-intent terms and retains reasons for every held seed",async()=>{
+   const p=await create(),r=p.result_json;expect(r.duplicatesRemoved).toBe(2);expect(r.uniqueTerms).toBe(11);expect(r.terms.length).toBe(11);
+   expect(r.groups.map(g=>g.theme)).toEqual(["accounting software","crm software"]);expect(r.groups.find(g=>g.theme==="crm software")?.keywords.map(k=>k.term)).toEqual(["buy crm software","crm software demo","crm software pricing"]);
+   expect(r.held.find(t=>t.term==="crm software jobs")?.state).toBe("negative_conflict");expect(r.held.find(t=>t.term==="crm software muft")?.negative).toBe("muft");expect(r.held.find(t=>t.term==="what is crm")?.state).toBe("research_or_support");expect(r.held.find(t=>t.term==="crm")?.state).toBe("intent_unverified");expect(r.held.find(t=>t.term==="your crm software")?.state).toBe("policy_review");
+   expect(r.groups.every(g=>g.keywords.every(k=>k.matchTypes.join()==="Phrase,Exact"))).toBe(true);expect(r.launchAllowed).toBe(false);
+ });
+ it("SQL catalog matches UI, optional negative categories and custom phrases never silently include a conflict",async()=>{
+   await sql("reset role");const dbRows=(await db.query<{category:string;term:string}>("select * from private.google_negative_catalog() order by category,term")).rows;expect(dbRows).toEqual(Object.entries(GOOGLE_NEGATIVES).flatMap(([category,terms])=>terms.map(term=>({category,term}))).sort((a,b)=>a.category.localeCompare(b.category)||a.term.localeCompare(b.term)));
+   const a=await create({...googleInput,seeds:["training services pricing","crm software pricing","crm software demo"],negativeCategories:[],customNegatives:["crm software"]});
+   expect(a.result_json.negativeKeywords).toEqual([{term:"crm software",categories:["custom"],matchType:"Negative phrase"}]);expect(a.result_json.groups.map(g=>g.theme)).toEqual(["training services"]);expect(a.result_json.held.length).toBe(2);
+ });
+ it("generates unique bounded RSAs and separate incomplete PMax themes/assets plus ValueTrack",async()=>{
+   const a=await create({...googleInput,seeds:["software services pricing","service details pricing","consulting company with very very long descriptive niche pricing"]});const r=a.result_json;
+   expect(r.groups).toHaveLength(3);
+   for(const g of r.groups){expect(validRSA(g.rsa)).toBe(true);expect(g.pmax.headlines.some(v=>v.length<=15)).toBe(true);expect(g.pmax.longHeadlines.every(v=>v.length<=90)).toBe(true);expect(g.pmax.searchThemes.length).toBeLessThanOrEqual(50);expect(g.pmax.ready).toBe(false);expect(g.rsa.sitelinkSuggestions.every(v=>v.url===null)).toBe(true);}
+   expect(r.suffix).toContain("{campaignid}");expect(r.suffix).toContain("{adgroupid}");expect(r.suffix).toContain("{keyword}");expect(r.suffix).toContain("{matchtype}");
+ });
+ it("requires central exact approval prior to server-side paused Editor and empty offline template export",async()=>{
+   const p=await create();expect((await op(p,"export")).status).toBe(422);expect((await op(p,"submit",alice,wsA,"b".repeat(64))).status).toBe(409);
+   const s=await op(p,"submit");expect(s.status).toBe(200);const q=(await s.json()).entry as Approval;expect(q.payload_json.after).toContain(p.payload_hash);expect(q.payload_json.targetRef).toBe("google:"+p.id);
+   expect((await (await op(p,"submit")).json()).entry.id).toBe(q.id);expect((await op(p,"export")).status).toBe(422);
+   await asUser(alice);const approved=(await db.query<{r:{entry:Approval}}>("select public.decide_workspace_approval($1,$2,'approve',$3) r",[wsA,q.id,q.payload_hash])).rows[0].r.entry;expect(approved.status).toBe("approved");
+   const e=await op(p,"export");expect(e.status).toBe(200);const b=await e.json();expect(b).toMatchObject({payloadHash:p.payload_hash,launchAllowed:false,complianceVerified:false,approvalId:q.id});expect(b.files).toHaveLength(6);
+   const k=b.files.find((f:{name:string})=>f.name==="google-search-keywords.csv").content;expect(k).toContain('"phrase","Paused"');expect(k).toContain('"exact","Paused"');expect(k).not.toContain("crm software jobs");
+   const a=b.files.find((f:{name:string})=>f.name==="google-search-rsa.csv").content;expect(a).toContain('"Headline 15"');expect(a).toContain('"Description 4"');expect(a).toContain('"Paused"');expect(a).toContain(p.result_json.landingUrl);
+   expect(b.files.find((f:{name:string})=>f.name==="weekly-qualified-lead-template.csv").content).toContain("Parameters:TimeZone=+0530");
+   expect((await op(p,"export",alice,wsA,"a".repeat(64))).status).toBe(422);
+   await sql("reset role");expect((await db.query("select event_type from security_audit_events where target_id=$1 order by created_at",[p.id])).rows).toEqual([{event_type:"google_plan_created"},{event_type:"google_draft_export_authorized"}]);
+ });
+ it("rejects unrelated central envelope even when approved; no eligible seeds cannot submit",async()=>{
+   const p=await create();await asUser(alice);const fake=(await db.query<{r:{entry:Approval}}>("select public.submit_workspace_approval($1,$2,true,'publish_ad',$3) r",[wsA,p.id,JSON.stringify({targetRef:"google:"+p.id,before:"None",after:"unrelated approval"})])).rows[0].r.entry;
+   await db.query("select public.decide_workspace_approval($1,$2,'approve',$3)",[wsA,fake.id,fake.payload_hash]);expect((await op(p,"export")).status).toBe(422);expect((await op(p,"submit")).status).toBe(409);
+   const b=await create({...googleInput,seeds:["crm","crm jobs","crm free"]});expect(b.result_json.groups).toHaveLength(0);expect((await op(b,"submit")).status).toBe(422);
+ });
+ it("denies foreign workspace/viewer, direct SQL tampering, anonymous and cross-origin",async()=>{
+   const p=await create();expect((await op(p,"submit",bob,wsB)).status).toBe(404);expect((await op(p,"export",viewer,wsA)).status).toBe(404);
+   await asUser(bob);expect((await db.query("select id from google_ads_plans where workspace_id=$1",[wsA])).rows).toEqual([]);
+   await asUser(alice);await expect(db.query("update google_ads_plans set payload_hash=$1 where id=$2",["a".repeat(64),p.id])).rejects.toThrow();await expect(db.query("select public.create_google_ads_plan($1,$2)",[wsA,JSON.stringify({...googleInput,landingUrl:"http://example.test"})])).rejects.toThrow();
+   expect((await googleRequest(req("POST",wsA,{operation:"submit",id:p.id,expectedHash:p.payload_hash},"https://evil.test"),await session(alice),wsA)).status).toBe(403);
+   expect((await googleRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
+   await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation like 'google_%'")).rows.length).toBeGreaterThanOrEqual(2);
  });
 });

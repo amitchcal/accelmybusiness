@@ -1,0 +1,2 @@
+import type {Input} from "../lib/google-ads/model";
+export const googleInput:Input={campaignCode:"CRM_India",landingUrl:"https://example.test/service",seeds:["CRM software pricing","crm software demo","crm software pricing","buy crm software","crm-software demo","crm software jobs","crm software free","what is crm","crm","request accounting software quote","your CRM software","crm software muft","crm consulting vacancy"],negativeCategories:["jobs","free"],customNegatives:["demo jobs"],privacyReviewed:true};
