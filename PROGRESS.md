@@ -99,3 +99,10 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 161 automated checks passed (12 new), TypeScript, production build and three HTTP smoke checks passed. US-3.3 GitHub Actions CI passed. Local Chromium executable is unavailable; interactive preview/device verification not run.
 - Elementor actual import, hosted Auth/PostgREST and browser E2E, Tier 2 inference, verified proof/assets, final tax/terms/links and integrations remain pending. Standalone CSS, not native Tailwind source. Manual checklist is a working local 60-point gate and not legal certification or the full US-4.3 scanner.
 - Next implementation: US-4.2 Interactive Lead-Magnet Micro-Tool Builder.
+
+## US-4.2: interactive lead magnet micro-tool builder (local implementation)
+- Strict input/rule/output templates for fixed-rate EMI, ROI scenario, fee estimator, configurable budget band and neutral three-question self-assessment. Exact bounded integer/rational math, visible rule and trace, local interactive preview; no arbitrary expressions or visitor data persistence.
+- Independently computed SQL test cases (three per immutable version), exact hash and role-bound human verification with three manually entered integer results, mismatch/rejection replay protection. Only verified versions unlock standalone HTML and sandboxed iframe export; fixed browser runtime parity-tested in Node VM. No publishing, lead collection, external inference or tracking.
+- 174 automated checks passed (13 new), TypeScript, production build and three HTTP smoke checks passed. US-4.1 GitHub Actions CI passed. Local Chromium binary remains unavailable.
+- Hosted Auth/PostgREST/browser and target-host embed acceptance, Tier 1 inference, arbitrary custom logic, lead integration, real lender/fee validation and publication/compliance remain pending.
+- Next implementation: US-4.3 India Regulatory & Dark Pattern Compliance Auditor.

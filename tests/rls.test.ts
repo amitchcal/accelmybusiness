@@ -1,3 +1,7 @@
+import {microRequest,type MicroSession} from "../lib/micro/http";
+import type {MicroState,Mutation as MicroMutation,ToolRecord,Kind} from "../lib/micro/model";
+import {casesMatch} from "../lib/micro/engine";
+import {logic as microLogic} from "./micro-fixture";
 import {landingRequest,type LandingSession} from "../lib/landing/http";
 import type {LandingState,LandingMutation,LandingDraft} from "../lib/landing/model";
 import {renderLanding} from "../lib/landing/render";
@@ -673,5 +677,49 @@ describe("US-4.1 immutable landing draft, scoped source linkage and review",()=>
    const s=await session(alice);await expect(db.query("update landing_drafts set context_json='{}' where id=$1",[d.id])).rejects.toThrow();await expect(db.query("delete from landing_draft_reviews")).rejects.toThrow();
    expect((await landingRequest(req("POST",wsA,{operation:"generate",input:x,privacyReviewed:true},"https://evil.test"),s,wsA)).status).toBe(403);expect((await landingRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
    await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation like 'landing_%'")).rows.length).toBeGreaterThanOrEqual(4);
+ });
+});
+
+describe("US-4.2 exact SQL cases, hand verification and gated embed export",()=>{
+ async function session(user:string):Promise<Extract<MicroSession,{kind:"ready"}>>{
+   await asUser(user);const rpc=async<T>(q:string,args:unknown[])=>(await db.query<{r:T|null}>(q,args)).rows[0].r;
+   return {kind:"ready",list:w=>rpc<MicroState>("select public.list_micro_tools($1) r",[w]),create:(w,x)=>rpc<MicroMutation>("select public.create_micro_tool($1,$2) r",[w,JSON.stringify(x)]),review:(w,id,h,d,v)=>rpc<MicroMutation>("select public.review_micro_tool($1,$2,$3,$4,$5,true) r",[w,id,h,d,v]),export:(w,id,h)=>rpc<MicroMutation>("select public.export_micro_tool($1,$2,$3) r",[w,id,h])};
+ }
+ function req(method:string,w:string,body?:unknown,origin="https://app.test"){return new Request("https://app.test/api/workspaces/"+w+"/micro",{method,headers:{"origin":origin,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});}
+ async function create(k:Kind="emi",user=alice,w=wsA){const r=await microRequest(req("POST",w,{operation:"create",logic:microLogic(k)}),await session(user),w);expect(r.status).toBe(201);return (await r.json()).tool as ToolRecord;}
+ async function exportTool(t:ToolRecord,user=alice,w=wsA){return microRequest(req("POST",w,{operation:"export",id:t.id,expectedHash:t.payload_hash}),await session(user),w);}
+ async function verify(t:ToolRecord,user=alice,w=wsA,manual=t.test_cases_json.map(c=>c.expected),hash=t.payload_hash){return microRequest(req("POST",w,{operation:"review",id:t.id,expectedHash:hash,decision:"verify",manualResults:manual,acknowledged:true}),await session(user),w);}
+ it("generates independent SQL cases for every supported kind, exact TS parity and scoped no-store list",async()=>{
+   for(const k of ["emi","roi","fee","package","quiz"] as const){const t=await create(k);expect(t.status).toBe("pending_review");expect(casesMatch(t)).toBe(true);expect(t.test_cases_json).toHaveLength(3);}
+   const r=await microRequest(req("GET",wsA),await session(alice),wsA);expect(r.headers.get("cache-control")).toContain("no-store");expect((await r.json()).tools.length).toBeGreaterThanOrEqual(5);
+ });
+ it("rejects export before verification, wrong arithmetic or stale hash; verifies exact version and audits export",async()=>{
+   const t=await create();expect((await exportTool(t)).status).toBe(409);
+   expect((await verify(t,alice,wsA,[0,0,0])).status).toBe(422);
+   expect((await verify(t,alice,wsA,t.test_cases_json.map(c=>c.expected),"a".repeat(64))).status).toBe(409);
+   const r=await verify(t);expect(r.status).toBe(200);const v=(await r.json()).tool as ToolRecord;expect(v.status).toBe("verified");expect(v.manual_results).toEqual(t.test_cases_json.map(c=>c.expected));
+   const exp=await exportTool(v);expect(exp.status).toBe(200);expect(await exp.json()).toMatchObject({launchAllowed:false,embed:{payloadHash:t.payload_hash,launchAllowed:false}});
+   expect((await verify(t)).status).toBe(409);
+   await sql("reset role");expect((await db.query<{event_type:string}>("select event_type from security_audit_events where target_id=$1 order by created_at",[t.id])).rows.map(x=>x.event_type)).toEqual(["micro_created","micro_verified","micro_export_authorized"]);
+ });
+ it("rejects reviewer editor role, cross-tenant version export, unassigned and viewer access",async()=>{
+   const b=await create("roi",bob,wsB);expect((await verify(b,bob,wsB)).status).toBe(404);
+   const a=await create("fee");expect((await verify(a)).status).toBe(200);expect((await exportTool(a,bob,wsB)).status).toBe(404);expect((await exportTool(a,viewer,wsA)).status).toBe(404);
+   expect((await microRequest(req("GET",wsA2),await session(alice),wsA2)).status).toBe(404);
+   await asUser(bob);expect((await db.query("select id from micro_tool_versions where workspace_id=$1",[wsA])).rows).toEqual([]);
+   await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation like 'micro_%'")).rows.length).toBeGreaterThanOrEqual(4);
+ });
+ it("rejects direct mutation and SQL-injected custom rules, pre-verification exports and missing ack",async()=>{
+   const t=await create("quiz");await asUser(alice);
+   await expect(db.query("update micro_tool_versions set status='verified' where id=$1",[t.id])).rejects.toThrow();
+   await expect(db.query("delete from micro_tool_versions where id=$1",[t.id])).rejects.toThrow();
+   await expect(db.query("select public.create_micro_tool($1,$2)",[wsA,JSON.stringify({...microLogic("quiz"),rule:"arbitrary"})])).rejects.toThrow();
+   await expect(db.query("select public.review_micro_tool($1,$2,$3,'verify',$4,false)",[wsA,t.id,t.payload_hash,[1,2,3]])).rejects.toThrow();
+   const r=await db.query<{r:{outcome:string}}>("select public.export_micro_tool($1,$2,$3) r",[wsA,t.id,t.payload_hash]);expect(r.rows[0].r.outcome).toBe("conflict");
+ });
+ it("rejects irreversible version and cross-origin/anonymous requests",async()=>{
+   const t=await create("package"),s=await session(alice),body={operation:"review",id:t.id,expectedHash:t.payload_hash,decision:"reject",manualResults:null,acknowledged:true};
+   expect((await microRequest(req("POST",wsA,body),s,wsA)).status).toBe(200);expect((await verify(t)).status).toBe(409);expect((await exportTool(t)).status).toBe(409);
+   expect((await microRequest(req("POST",wsA,{operation:"create",logic:microLogic("fee")},"https://evil.test"),s,wsA)).status).toBe(403);expect((await microRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
  });
 });

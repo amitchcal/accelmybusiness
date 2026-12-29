@@ -4,7 +4,7 @@ AI Digital Marketing & Growth Agency Operating System (original specification na
 
 ## Recovery and development status
 
-The recovered specification contains 25 stories in eight epics. No previous source code was found. The repository contains the locally tested foundation and initial US-1.1 workspace isolation, US-1.2 unit economics and US-1.3 human approval queue (simulation-only), and US-2.1 versioned Business Brain (local lexical retrieval), US-2.2 Prompt & Skill Vault (local preview), US-2.3 privacy review (simulation-only), US-3.1 DEPTH research (local evidence packet), US-3.2 STACK Offer Studio (internal review), US-3.3 PATH Funnel Studio (planning only), and US-4.1 Landing Page Studio (inert drafts) implementations, not a production system.
+The recovered specification contains 25 stories in eight epics. No previous source code was found. The repository contains the locally tested foundation and initial US-1.1 workspace isolation, US-1.2 unit economics and US-1.3 human approval queue (simulation-only), and US-2.1 versioned Business Brain (local lexical retrieval), US-2.2 Prompt & Skill Vault (local preview), US-2.3 privacy review (simulation-only), US-3.1 DEPTH research (local evidence packet), US-3.2 STACK Offer Studio (internal review), US-3.3 PATH Funnel Studio (planning only), US-4.1 Landing Page Studio (inert drafts), and US-4.2 Micro-Tool Studio (verified local embed export) implementations, not a production system.
 
 - [Complete story vault](docs/recovery/AccelYourBusiness_User_Stories_and_Master_Build_Prompt.txt)
 - [Recovery provenance](docs/recovery/README_Recovery_Handoff.md)
@@ -18,6 +18,7 @@ The recovered specification contains 25 stories in eight epics. No previous sour
 - [STACK offer builder and review gate](docs/STACK_OFFER.md)
 - [PATH funnel blueprint and AOV scenario](docs/PATH_FUNNEL.md)
 - [Landing page generator and launch gate](docs/LANDING_STUDIO.md)
+- [Micro-tool rules and hand-verification gate](docs/MICRO_TOOLS.md)
 - [Progress and release gates](PROGRESS.md)
 - [Foundation architecture and limitations](docs/FOUNDATION.md)
 
