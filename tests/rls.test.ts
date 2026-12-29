@@ -1,3 +1,6 @@
+import {economicsRequest,type EconomicsSession} from "../lib/economics/http";
+import {calculateSheet,type Sheet,type SheetList,type Metrics} from "../lib/economics/sheet";
+import {sample} from "./economics-fixture";
 import { workspaceRequest, type Session, type Workspace } from "../lib/workspaces/http";
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
@@ -118,5 +121,67 @@ describe("US-1.1 authenticated workspace HTTP contract backed by PostgreSQL RLS"
    const s=await session(alice);
    expect((await workspaceRequest(request("PATCH",wsA,{name:"No",agency_id:agencyB,actor_id:bob}),s,wsA)).status).toBe(400);
    expect((await workspaceRequest(request("GET","invalid"),s,"invalid")).status).toBe(404);
+ });
+});
+
+describe("US-1.2 economics persistence and API with actual PostgreSQL RLS",()=>{
+ const admin="30000000-0000-0000-0000-000000000004",manager="30000000-0000-0000-0000-000000000005";
+ const missing="20000000-0000-0000-0000-000000000099";
+ const request=(method:string,w:string,body?:unknown,origin="https://example.test")=>new Request("https://example.test/api/workspaces/"+w+"/economics",{method,headers:{origin,"content-type":"application/json"},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ async function session(user:string):Promise<EconomicsSession>{
+   await asUser(user);
+   return {kind:"ready",list:async w=>(await db.query<{result:SheetList|null}>("select public.list_workspace_economics($1) as result",[w])).rows[0].result,
+   save:async(w,x)=>(await db.query<{result:Sheet|null}>("select public.save_workspace_economics($1,$2::jsonb) as result",[w,JSON.stringify(x)])).rows[0].result};
+ }
+ it("saves canonical paise and recalculates results in the database",async()=>{
+   const s=await session(alice);const res=await economicsRequest(request("POST",wsA,sample),s,wsA);expect(res.status).toBe(201);
+   const saved=(await res.json()).sheet as Sheet;expect(saved.input_json).toEqual(sample);expect(saved.result_json).toEqual(calculateSheet(sample));
+   const history=await economicsRequest(request("GET",wsA),s,wsA);expect(history.headers.get("cache-control")).toContain("no-store");expect((await history.json()).sheets).toContainEqual(saved);
+ });
+ it("SQL and TS agree on a range of fractional, null and over-MAC examples",async()=>{
+   await sql("reset role");
+   const examples=[sample,{...sample,mediaSpend:0,acquiredCustomers:0,lifetimeProfit:null,grossMargin:0},{...sample,mediaSpend:25,acquiredCustomers:2},{...sample,acquiredCustomers:10},{...sample,aov:5000000000,mediaSpend:1,acquiredCustomers:10000000,lifetimeProfit:5000000000},{...sample,grossMargin:3333,gatewayFee:187,aov:12345,closeRate:1234}];
+   for(const x of examples){const result=(await db.query<{result:Metrics}>("select private.calculate_economics_v1($1::jsonb) as result",[JSON.stringify(x)])).rows[0].result;expect(result).toEqual(calculateSheet(x));}
+ });
+ it("returns 404 for cross-agency, unassigned same-agency and missing workspace and audits denial",async()=>{
+   const s=await session(alice);
+   for(const w of [wsB,wsA2,missing]){
+     expect((await economicsRequest(request("GET",w),s,w)).status).toBe(404);
+     expect((await economicsRequest(request("POST",w,sample),s,w)).status).toBe(404);
+   }
+   await sql("reset role");
+   const r=await db.query("select operation,attempted_workspace_id from private.workspace_access_denials where actor_id=$1 and operation like 'economics_%'",[alice]);expect(r.rows).toHaveLength(6);
+ });
+ it("allows owner, admin and manager to save; editor/viewer read but cannot save",async()=>{
+   for(const u of [admin,manager]){
+     const s=await session(u);expect((await economicsRequest(request("POST",wsA,{...sample,campaignName:"Allowed "+u}),s,wsA)).status).toBe(201);
+   }
+   for(const [u,w] of [[viewer,wsA],[bob,wsB]]){
+     const s=await session(u);const r=await economicsRequest(request("GET",w),s,w);expect(r.status).toBe(200);expect((await r.json()).canSave).toBe(false);
+     expect((await economicsRequest(request("POST",w,sample),s,w)).status).toBe(404);
+   }
+ });
+ it("RLS hides another workspace's rows, even if the caller directly queries the table",async()=>{
+   await asUser(bob);expect((await db.query("select id from public.unit_economics where workspace_id=$1",[wsA])).rows).toEqual([]);
+ });
+ it("cannot directly insert, update or delete economics snapshots even as owner",async()=>{
+   await asUser(alice);
+   await expect(db.query("insert into public.unit_economics(agency_id,workspace_id,aov,gross_margin_pct,fulfillment_cost,desired_profit,close_rate_pct,monthly_ad_spend) values($1,$2,1,1,1,1,1,1)",[agencyA,wsA])).rejects.toThrow();
+   await expect(db.query("update public.unit_economics set result_json='{}'")).rejects.toThrow();
+   await expect(db.query("delete from public.unit_economics")).rejects.toThrow();
+ });
+ it("direct RPC rejects result injection, negative money and invalid percentages",async()=>{
+   await asUser(alice);
+   for(const x of [{...sample,result_json:{}},{...sample,mediaSpend:-1},{...sample,gatewayFee:20000}]){
+     await expect(db.query("select public.save_workspace_economics($1,$2::jsonb)",[wsA,JSON.stringify(x)])).rejects.toThrow();
+   }
+ });
+ it("blocks anonymous, cross-origin and malformed requests",async()=>{
+   expect((await economicsRequest(request("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
+   expect((await economicsRequest(request("GET",wsA),{kind:"unconfigured"},wsA)).status).toBe(503);
+   const s=await session(alice);
+   expect((await economicsRequest(request("POST",wsA,sample,"https://evil.test"),s,wsA)).status).toBe(403);
+   expect((await economicsRequest(request("POST",wsA,{...sample,actor_id:bob}),s,wsA)).status).toBe(400);
+   await asUser("","anon");await expect(db.query("select public.list_workspace_economics($1)",[wsA])).rejects.toThrow();
  });
 });
