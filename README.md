@@ -4,7 +4,7 @@ AI Digital Marketing & Growth Agency Operating System (original specification na
 
 ## Recovery and development status
 
-The recovered specification contains 25 stories in eight epics. No previous source code was found. The repository contains the locally tested foundation and initial US-1.1 workspace isolation, US-1.2 unit economics and US-1.3 human approval queue (simulation-only), and US-2.1 versioned Business Brain (local lexical retrieval) implementations, not a production system.
+The recovered specification contains 25 stories in eight epics. No previous source code was found. The repository contains the locally tested foundation and initial US-1.1 workspace isolation, US-1.2 unit economics and US-1.3 human approval queue (simulation-only), and US-2.1 versioned Business Brain (local lexical retrieval), and US-2.2 Prompt & Skill Vault (local preview) implementations, not a production system.
 
 - [Complete story vault](docs/recovery/AccelYourBusiness_User_Stories_and_Master_Build_Prompt.txt)
 - [Recovery provenance](docs/recovery/README_Recovery_Handoff.md)
@@ -12,6 +12,7 @@ The recovered specification contains 25 stories in eight epics. No previous sour
 - [Unit economics calculator and acceptance checklist](docs/UNIT_ECONOMICS.md)
 - [Human approval queue and execution gate](docs/APPROVAL_QUEUE.md)
 - [Four-organ Business Brain and retrieval](docs/BUSINESS_BRAIN.md)
+- [Five-layer Prompt & Skill Vault](docs/SKILL_VAULT.md)
 - [Progress and release gates](PROGRESS.md)
 - [Foundation architecture and limitations](docs/FOUNDATION.md)
 

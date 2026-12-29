@@ -5,7 +5,7 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 | Phase | State | Evidence |
 |---|---|---|
 | 0 Foundation | Local foundation PASS; hosted gate pending | Next.js production build, strict TypeScript, 23 tests (13 utility, 10 database security), migration, routing/redaction/economics modules |
-| 1 Governance & Business Brain | In progress | US-1.1–1.3 and US-2.1 local implementation; hosted gate pending. US-2.2–2.3 pending. |
+| 1 Governance & Business Brain | In progress | US-1.1–1.3 and US-2.1–2.2 local implementation; hosted gate pending. US-2.3 pending. |
 | 2 Research, offers, funnels, pages | Pending | US-3.1–3.3; US-4.1–4.3 |
 | 3 Paid acquisition | Pending | US-5.1–5.3 |
 | 4 SEO/GEO/content | Pending | US-6.1–6.4 |
@@ -55,3 +55,11 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 79 automated checks passed (15 new). TypeScript, production build and four HTTP smoke checks passed. US-1.3 GitHub Actions CI passed.
 - Fixed guided interview (not adaptive AI), lexical feature vectors (not provider semantic embeddings), and deterministic stress test (not external AI reasoning). Unsaved interview answers remain in browser memory until final submit. Hosted Auth/PostgREST and interactive browser verification remain pending.
 - Next implementation: US-2.2 five-layer prompt library and reusable skill registry.
+
+
+## US-2.2: Prompt & Skill Vault (local implementation)
+- Five-layer templates, trigger/negative house rules, five categories, three configurable model tiers, automatic variable schema, revision-safe edits.
+- Active signed-off Brain injection from scoped database RPC; exact structured prompt and deterministic source-backed local packet, [VERIFY]/[PROOF NEEDED] flags, hash and no provider substitution. No live inference endpoint. Mock adapter contract checks exact reviewed hash and best-effort PII detection before invocation.
+- 95 automated checks passed (16 new); strict TypeScript, production build and four HTTP smoke tests passed. US-2.1 GitHub Actions CI passed.
+- Local packet is not externally generated content. Durable external-review approval, provider adapters, hosted Auth/PostgREST and browser validation remain pending.
+- Next implementation: US-2.3 automated PII scrubber and reviewed pre-send preview.

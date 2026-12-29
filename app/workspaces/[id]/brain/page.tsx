@@ -29,7 +29,7 @@ export default function BrainPage(){
  async function search(e:FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setError("");setEvidence(null);try{const r=await call({operation:"search",query});setEvidence(r.evidence);}catch(e){setError(e instanceof Error?e.message:"Search failed.");}finally{setBusy(false);}}
  async function stress(){setBusy(true);setError("");setReport(null);try{const r=await call({operation:"stress"});setReport(r.report);}catch(e){setError(e instanceof Error?e.message:"Stress test failed.");}finally{setBusy(false);}}
  return <main className="dark min-h-screen bg-background text-foreground"><div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
- <Link href="/workspaces" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={17}/> Client workspaces</Link>
+ <div className="flex items-center justify-between"><Link href="/workspaces" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={17}/> Client workspaces</Link><Link href={"/workspaces/"+id+"/skills"} className="text-sm text-amber-500">Prompt &amp; Skill Vault</Link></div>
  <header className="my-8"><div className="mb-2 flex items-center gap-2 text-amber-500"><BrainCircuit size={20}/> Client intelligence</div><h1 className="text-3xl font-bold">Business Brain</h1>{data&&<p className="mt-2 text-muted-foreground">{data.workspaceName} · {active?versionLabel(active.version)+" active":"No active version"}</p>}</header>
  {error&&<p role="alert" className="my-3 rounded-lg border border-red-500 p-3 text-sm text-red-300">{error}</p>}
  {notice&&<p role="status" className="my-3 text-sm text-green-400">{notice}</p>}

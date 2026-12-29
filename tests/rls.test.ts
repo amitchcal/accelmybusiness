@@ -1,3 +1,7 @@
+import {skillRequest,type SkillSession} from "../lib/skills/http";
+import type {SkillList,SaveResult,PrepareResult,Template,Skill} from "../lib/skills/model";
+import type {LocalRun} from "../lib/skills/run";
+import {template,values,env} from "./skills-fixture";
 import {brainRequest,type BrainSession} from "../lib/brain/http";
 import type {Answers,BrainState,BrainMutation,Evidence,StressReport,Release} from "../lib/brain/model";
 import {approvalRequest,type ApprovalSession} from "../lib/approvals/http";
@@ -361,5 +365,60 @@ describe("US-2.1 Business Brain versioning, active evidence and vector isolation
    const s=await session(alice);expect((await brainRequest(req("POST",wsA,{operation:"search",query:"price"},"https://evil.test"),s,wsA)).status).toBe(403);
    expect((await brainRequest(req("POST",wsA,{operation:"submit",answers:{...answers,agency_id:agencyB}}),s,wsA)).status).toBe(400);
    await asUser("","anon");await expect(db.query("select public.list_workspace_brain($1)",[wsA])).rejects.toThrow();
+ });
+});
+
+describe("US-2.2 workspace skill registry and active Brain injection",()=>{
+ const manager="30000000-0000-0000-0000-000000000005";
+ const req=(method:string,w:string,body?:unknown,origin="https://example.test")=>new Request("https://example.test/api/workspaces/"+w+"/skills",{method,headers:{origin,"content-type":"application/json"},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ async function session(user:string):Promise<Extract<SkillSession,{kind:"ready"}>>{
+   await asUser(user);
+   return {kind:"ready",list:async w=>(await db.query<{result:SkillList|null}>("select public.list_workspace_skills($1) result",[w])).rows[0].result,
+   save:async(w,id,revision,x)=>(await db.query<{result:SaveResult|null}>("select public.save_workspace_skill($1,$2,$3,$4::jsonb) result",[w,id,revision,JSON.stringify(x)])).rows[0].result,
+   prepare:async(w,id)=>(await db.query<{result:PrepareResult|null}>("select public.prepare_workspace_skill($1,$2) result",[w,id])).rows[0].result};
+ }
+ async function save(user:string,w:string,x:Template){const r=await skillRequest(req("POST",w,{operation:"create",template:x}),await session(user),w);expect(r.status).toBe(201);return (await r.json()).skill as Skill;}
+ it("creates and lists categorized templates with SQL-derived placeholder schema",async()=>{
+   const skill=await save(manager,wsA,template);expect(skill).toMatchObject({name:template.name,revision:1,variables_json:["audience","format"],model_tier:template.model_tier});
+   const s=await session(alice);const r=await skillRequest(req("GET",wsA),s,wsA);expect(r.status).toBe(200);expect(r.headers.get("cache-control")).toContain("no-store");expect((await r.json()).skills).toContainEqual(skill);
+ });
+ it("runs with only the current published Brain and configured tier, source-backed packet and flags",async()=>{
+   const s=await session(alice);const list=await s.list(wsA);const skill=list!.skills[0];
+   const r=await skillRequest(req("POST",wsA,{operation:"run",skillId:skill.id,revision:skill.revision,values}),s,wsA,env);expect(r.status).toBe(200);
+   const run=(await r.json()).run as LocalRun;expect(run).toMatchObject({brainVersion:2,mode:"local_preview",externalInference:false,routeStatus:"configured_disabled",route:{provider:"openai"}});
+   const p=JSON.parse(run.prompt);expect(p.brain.facts.find((x:{key:string})=>x.key==="offer_price").answer).toBe("₹1,499 including GST.");expect(p.brain.facts).toHaveLength(9);expect(run.prompt).not.toContain("Rejected test price");expect(run.prompt).not.toContain("Private fictional B price");expect(run.flags.some(x=>x.type==="PROOF NEEDED")).toBe(true);
+ });
+ it("fails run if there is no signed-off Brain even when a pending version exists",async()=>{
+   const skill=await save(bob,wsB,{...template,category:"ads"});const s=await session(bob);const r=await skillRequest(req("POST",wsB,{operation:"run",skillId:skill.id,revision:skill.revision,values}),s,wsB,env);expect(r.status).toBe(409);
+ });
+ it("updates by expected revision and rejects stale edit/run",async()=>{
+   const s=await session(alice),skill=(await s.list(wsA))!.skills[0];
+   const cmd={operation:"update",skillId:skill.id,revision:skill.revision,template:{...template,name:"Updated skill",model_tier:"TIER_1_FRONTIER"}};
+   const r=await skillRequest(req("POST",wsA,cmd),s,wsA);expect(r.status).toBe(200);expect((await r.json()).skill.revision).toBe(2);
+   expect((await skillRequest(req("POST",wsA,cmd),s,wsA)).status).toBe(409);
+   expect((await skillRequest(req("POST",wsA,{operation:"run",skillId:skill.id,revision:1,values}),s,wsA)).status).toBe(409);
+   const valid=await skillRequest(req("POST",wsA,{operation:"run",skillId:skill.id,revision:2,values}),s,wsA,env);expect((await valid.json()).run.route.provider).toBe("anthropic");
+ });
+ it("denies cross-tenant, guessed skill IDs and viewer access; records denials",async()=>{
+   const b=(await (await session(bob)).list(wsB))!.skills[0];const s=await session(alice);
+   expect((await skillRequest(req("GET",wsB),s,wsB)).status).toBe(404);
+   expect((await skillRequest(req("POST",wsA,{operation:"run",skillId:b.id,revision:b.revision,values}),s,wsA)).status).toBe(404);
+   expect((await skillRequest(req("POST",wsA,{operation:"update",skillId:b.id,revision:b.revision,template}),s,wsA)).status).toBe(404);
+   const v=await session(viewer);expect((await skillRequest(req("GET",wsA),v,wsA)).status).toBe(404);expect((await skillRequest(req("POST",wsA,{operation:"create",template}),v,wsA)).status).toBe(404);
+   await sql("reset role");const r=await db.query("select operation from private.workspace_access_denials where actor_id=$1 and operation like 'skill_%'",[alice]);expect(r.rows).toHaveLength(3);
+ });
+ it("blocks direct writes and direct SQL invalid fields, verifies run audit does not store raw variables",async()=>{
+   await asUser(alice);await expect(db.query("update skills_prompts set command='bypass'")).rejects.toThrow();
+   await expect(db.query("insert into skills_prompts(agency_id,workspace_id,name,character,context_template,command,criteria,check_rules,category,model_tier) values($1,$2,'x','x','x','x','x','x','content','TIER_1_FRONTIER')",[agencyA,wsA])).rejects.toThrow();
+   await expect(db.query("select public.save_workspace_skill($1,null,null,$2::jsonb)",[wsA,JSON.stringify({...template,check_rules:"no check marker"})])).rejects.toThrow();
+   await sql("reset role");const events=(await db.query<{metadata:Record<string,unknown>}>("select metadata from security_audit_events where event_type='skill_context_prepared' and workspace_id=$1",[wsA])).rows;expect(events.length).toBeGreaterThan(0);expect(events.every(e=>e.metadata.brain_version===2&&e.metadata.mode==="local_preview"&&!Object.hasOwn(e.metadata,"variables"))).toBe(true);
+ });
+ it("rejects undeclared variables, cross-origin and unauthenticated requests",async()=>{
+   const s=await session(alice),skill=(await s.list(wsA))!.skills[0];
+   expect((await skillRequest(req("POST",wsA,{operation:"run",skillId:skill.id,revision:skill.revision,values:{...values,extra:"x"}}),s,wsA)).status).toBe(400);
+   expect((await skillRequest(req("POST",wsA,{operation:"create",template},"https://evil.test"),s,wsA)).status).toBe(403);
+   expect((await skillRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
+   expect((await skillRequest(req("GET",wsA),{kind:"unconfigured"},wsA)).status).toBe(503);
+   await asUser("","anon");await expect(db.query("select public.list_workspace_skills($1)",[wsA])).rejects.toThrow();
  });
 });
