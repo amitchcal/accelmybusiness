@@ -5,7 +5,7 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 | Phase | State | Evidence |
 |---|---|---|
 | 0 Foundation | Local foundation PASS; hosted gate pending | Next.js production build, strict TypeScript, 23 tests (13 utility, 10 database security), migration, routing/redaction/economics modules |
-| 1 Governance & Business Brain | In progress | US-1.1 and US-1.2 local implementation; hosted gate pending. US-1.3 and US-2.1–2.3 pending. |
+| 1 Governance & Business Brain | In progress | US-1.1–1.3 local implementation; hosted gate pending. US-2.1–2.3 pending. |
 | 2 Research, offers, funnels, pages | Pending | US-3.1–3.3; US-4.1–4.3 |
 | 3 Paid acquisition | Pending | US-5.1–5.3 |
 | 4 SEO/GEO/content | Pending | US-6.1–6.4 |
@@ -38,3 +38,12 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - TypeScript, production build and HTTP route smoke checks passed. Browser interaction smoke script added, but this executor lacks a usable Chromium binary; browser interaction remains unverified.
 - US-1.1 GitHub Actions CI passed. Hosted Auth/PostgREST and browser end-to-end acceptance for US-1.1/1.2 remain pending. Campaign data is manually entered; automated ad platform monitoring is deferred to paid acquisition stories.
 - Next implementation: US-1.3 centralized human-in-the-loop approval queue.
+
+
+## US-1.3: Central human approval queue (local implementation; simulation only)
+- Centralized cross-workspace queue, scoped read/submit endpoints, plain-text before/after review, explicit approval/rejection, and role checks. Five high-risk action types supported; only owner/admin/manager may decide.
+- Database generates and verifies a SHA-256 reviewed-envelope fingerprint; immutable payload and review state, replay-safe request IDs, transactional audit events, and denied-target logging. A separately authorized simulation step writes a local receipt only. Real outbound actions remain disabled.
+- 64 automated checks passed (16 new), including pending/rejected execution denial, stale hashes, idempotency, cross-tenant/role checks and audit actor/hash.
+- TypeScript, production build and all five HTTP smoke checks passed.
+- US-1.2 GitHub Actions CI passed. Hosted Auth/PostgREST, interactive browser acceptance and real AI/workflow adapter integration remain pending. No credentials or live services accessed.
+- Next implementation: US-2.1 Four-Organ Business Brain and versioned RAG knowledge base.

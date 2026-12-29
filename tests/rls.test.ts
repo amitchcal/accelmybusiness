@@ -1,3 +1,5 @@
+import {approvalRequest,type ApprovalSession} from "../lib/approvals/http";
+import type {Approval,ApprovalList,Submission,Decision,MutationResult} from "../lib/approvals/model";
 import {economicsRequest,type EconomicsSession} from "../lib/economics/http";
 import {calculateSheet,type Sheet,type SheetList,type Metrics} from "../lib/economics/sheet";
 import {sample} from "./economics-fixture";
@@ -183,5 +185,96 @@ describe("US-1.2 economics persistence and API with actual PostgreSQL RLS",()=>{
    expect((await economicsRequest(request("POST",wsA,sample,"https://evil.test"),s,wsA)).status).toBe(403);
    expect((await economicsRequest(request("POST",wsA,{...sample,actor_id:bob}),s,wsA)).status).toBe(400);
    await asUser("","anon");await expect(db.query("select public.list_workspace_economics($1)",[wsA])).rejects.toThrow();
+ });
+});
+
+describe("US-1.3 approval queue with PostgreSQL isolation and immutable transitions",()=>{
+ const manager="30000000-0000-0000-0000-000000000005",admin="30000000-0000-0000-0000-000000000004";
+ const req=(method:string,w?:string,id?:string,body?:unknown,origin="https://example.test")=>new Request("https://example.test/api/"+(w?"workspaces/"+w+"/approvals":"approvals")+(id?"/"+id:""),{method,headers:{origin,"content-type":"application/json"},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ const submission=(key:string,after="Fictional proposed copy"):Submission=>({requestKey:key,requiresApproval:true,actionType:"publish_ad",payload:{targetRef:"fictional-ad",before:"Old copy",after}});
+ const k=(n:number)=>"50000000-0000-0000-0000-"+String(n).padStart(12,"0");
+ async function session(user:string):Promise<ApprovalSession>{
+   await asUser(user);
+   return {kind:"ready",list:async w=>(await db.query<{result:ApprovalList|null}>("select public.list_my_approvals($1) result",[w??null])).rows[0].result,
+   submit:async(w,x)=>(await db.query<{result:MutationResult|null}>("select public.submit_workspace_approval($1,$2,$3,$4,$5::jsonb) result",[w,x.requestKey,x.requiresApproval,x.actionType,JSON.stringify(x.payload)])).rows[0].result,
+   decide:async(w,id,x)=>(await db.query<{result:MutationResult|null}>("select public.decide_workspace_approval($1,$2,$3,$4) result",[w,id,x.operation,x.expectedHash])).rows[0].result};
+ }
+ async function submit(user:string,w:string,x:Submission){const res=await approvalRequest(req("POST",w,undefined,x),await session(user),w);expect(res.status).toBe(201);return (await res.json()).entry as Approval;}
+ async function decide(user:string,w:string,id:string,x:Decision){return approvalRequest(req("PATCH",w,id,x),await session(user),w,id);}
+ it("creates pending envelope with server-generated diff, SHA-256 and verified actor",async()=>{
+   const q=await submit(alice,wsA,submission(k(1)));
+   expect(q).toMatchObject({status:"pending",requested_by:alice,reviewed_by:null,reviewed_at:null,simulated_at:null});
+   expect(q.diff_preview).toContain("Before: Old copy");expect(q.diff_preview).toContain("After: Fictional proposed copy");expect(q.payload_hash).toMatch(/^[0-9a-f]{64}$/);
+   await sql("reset role");
+   const canonical=(await db.query<{hash:string}>("select private.approval_hash($1,$2::jsonb,$3) hash",[q.action_type,JSON.stringify(q.payload_json),q.diff_preview])).rows[0].hash;
+   expect(q.payload_hash).toBe(canonical);
+   const changed=(await db.query<{hash:string}>("select private.approval_hash($1,$2::jsonb,$3) hash",[q.action_type,JSON.stringify({...q.payload_json,after:"Changed"}),q.diff_preview])).rows[0].hash;
+   expect(changed).not.toBe(q.payload_hash);
+ });
+ it("idempotently retries the same requester/payload and rejects conflicting retries",async()=>{
+   const first=await submit(alice,wsA,submission(k(2)));const second=await submit(alice,wsA,submission(k(2)));expect(second.id).toBe(first.id);
+   const res=await approvalRequest(req("POST",wsA,undefined,submission(k(2),"Different")),await session(alice),wsA);expect(res.status).toBe(409);
+   const conflict=await approvalRequest(req("POST",wsA,undefined,submission(k(2))),await session(admin),wsA);expect(conflict.status).toBe(409);
+ });
+ it("prohibits simulation before approval, stale hash and repeat approval",async()=>{
+   const q=await submit(alice,wsA,submission(k(3)));
+   for(const input of [{operation:"simulate",expectedHash:q.payload_hash},{operation:"approve",expectedHash:"f".repeat(64)}] as Decision[])expect((await decide(alice,wsA,q.id,input)).status).toBe(409);
+   const res=await decide(manager,wsA,q.id,{operation:"approve",expectedHash:q.payload_hash});expect(res.status).toBe(200);const approved=(await res.json()).entry;expect(approved).toMatchObject({status:"approved",reviewed_by:manager,payload_hash:q.payload_hash});expect(approved.reviewed_at).toBeTruthy();
+   expect((await decide(alice,wsA,q.id,{operation:"approve",expectedHash:q.payload_hash})).status).toBe(409);
+   const sim=await decide(admin,wsA,q.id,{operation:"simulate",expectedHash:q.payload_hash});expect(sim.status).toBe(200);
+   const entry=(await sim.json()).entry;expect(entry).toMatchObject({status:"simulated",reviewed_by:manager,simulated_by:admin,payload_hash:q.payload_hash});expect(entry.simulation_receipt).toContain("SIMULATED:");expect(entry.simulated_at).toBeTruthy();
+   expect((await decide(admin,wsA,q.id,{operation:"simulate",expectedHash:q.payload_hash})).status).toBe(409);
+   await sql("reset role");
+   const events=(await db.query<{event_type:string;actor_id:string;metadata:{payload_hash:string}}>("select event_type,actor_id,metadata from public.security_audit_events where target_id=$1 order by created_at",[q.id])).rows;
+   expect(events.map(x=>x.event_type)).toEqual(["approval_submitted","approval_approved","approval_simulated"]);expect(events.map(x=>x.actor_id)).toEqual([alice,manager,admin]);expect(events.every(x=>x.metadata.payload_hash===q.payload_hash)).toBe(true);
+ });
+ it("rejects an action permanently; never simulates rejected items",async()=>{
+   const q=await submit(alice,wsA,submission(k(4)));
+   const r=await decide(admin,wsA,q.id,{operation:"reject",expectedHash:q.payload_hash});expect((await r.json()).entry.status).toBe("rejected");
+   for(const operation of ["approve","simulate"] as const)expect((await decide(alice,wsA,q.id,{operation,expectedHash:q.payload_hash})).status).toBe(409);
+ });
+ it("editor can submit but not approve; client viewer has no access",async()=>{
+   const q=await submit(bob,wsB,submission(k(5)));
+   expect((await decide(bob,wsB,q.id,{operation:"approve",expectedHash:q.payload_hash})).status).toBe(404);
+   const v=await session(viewer);expect((await approvalRequest(req("GET",wsA),v,wsA)).status).toBe(404);
+   expect((await approvalRequest(req("POST",wsA,undefined,submission(k(6))),v,wsA)).status).toBe(404);
+ });
+ it("global queue lists only authorized workspaces and omits all legacy unsigned rows",async()=>{
+   const s=await session(bob);const r=await approvalRequest(req("GET"),s);expect(r.status).toBe(200);expect(r.headers.get("cache-control")).toContain("no-store");
+   const list=await r.json() as ApprovalList;expect(list.workspaces.map(w=>w.id)).toEqual([wsB]);expect(list.entries.length).toBeGreaterThan(0);expect(list.entries.every(q=>q.workspace_id===wsB)).toBe(true);
+   const owner=(await (await approvalRequest(req("GET"),await session(alice))).json()) as ApprovalList;expect(owner.entries.every(q=>q.workspace_id===wsA&&q.action_type==="publish_ad")).toBe(true);
+ });
+ it("audits cross-tenant, same-agency unassigned and guessed approval IDs",async()=>{
+   const q=await submit(bob,wsB,submission(k(7)));
+   const s=await session(alice);
+   for(const w of [wsB,wsA2]){
+     expect((await approvalRequest(req("GET",w),s,w)).status).toBe(404);
+     expect((await approvalRequest(req("POST",w,undefined,submission(k(8))),s,w)).status).toBe(404);
+   }
+   expect((await decide(alice,wsA,q.id,{operation:"approve",expectedHash:q.payload_hash})).status).toBe(404);
+   await sql("reset role");
+   const events=(await db.query<{attempted_resource_id:string;operation:string}>("select attempted_resource_id,operation from private.workspace_access_denials where actor_id=$1 and operation like 'approval_%'",[alice])).rows;
+   expect(events).toHaveLength(5);expect(events.some(x=>x.attempted_resource_id===q.id&&x.operation==="approval_review")).toBe(true);
+ });
+ it("blocks raw client mutations and privileged accidental envelope modification",async()=>{
+   const q=await submit(alice,wsA,submission(k(9)));await asUser(alice);
+   await expect(db.query("update public.approval_queue set payload_json='{}' where id=$1",[q.id])).rejects.toThrow();
+   await expect(db.query("delete from public.approval_queue where id=$1",[q.id])).rejects.toThrow();
+   await sql("reset role");await expect(db.query("update public.approval_queue set diff_preview='tampered' where id=$1",[q.id])).rejects.toThrow();
+   await expect(db.query("update public.approval_queue set status='executed',reviewed_by=$1,reviewed_at=now() where id=$2",[alice,q.id])).rejects.toThrow();
+ });
+ it("database rejects bypassed validation and unsupported actions",async()=>{
+   await asUser(alice);
+   for(const [required,action,payload] of [[false,"publish_ad",submission(k(10)).payload],[true,"execute_now",submission(k(10)).payload],[true,"change_budget",{targetRef:"demo",before:0,after:-1}],[true,"publish_ad",{...submission(k(10)).payload,secret:"x"}]]){
+     await expect(db.query("select public.submit_workspace_approval($1,$2,$3,$4,$5::jsonb)",[wsA,k(10),required,action,JSON.stringify(payload)])).rejects.toThrow();
+   }
+ });
+ it("blocks cross-origin requests, anonymous callers and hash/actor spoofing",async()=>{
+   expect((await approvalRequest(req("GET"),{kind:"unauthenticated"})).status).toBe(401);
+   expect((await approvalRequest(req("GET"),{kind:"unconfigured"})).status).toBe(503);
+   const s=await session(alice);
+   expect((await approvalRequest(req("POST",wsA,undefined,submission(k(11)),"https://evil.test"),s,wsA)).status).toBe(403);
+   expect((await approvalRequest(req("POST",wsA,undefined,{...submission(k(11)),reviewed_by:alice}),s,wsA)).status).toBe(400);
+   await asUser("","anon");await expect(db.query("select public.list_my_approvals(null)")).rejects.toThrow();
  });
 });
