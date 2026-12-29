@@ -1,3 +1,7 @@
+import {pathRequest,type PathSession} from "../lib/path/http";
+import type {PathState,PathMutation,PathRecord} from "../lib/path/model";
+import {buildBlueprint} from "../lib/path/blueprint";
+import {pathInput} from "./path-fixture";
 import {stackRequest,type StackSession} from "../lib/stack/http";
 import type {StackState,StackMutation,StackRecord} from "../lib/stack/model";
 import {stackInput,stackChecks} from "./stack-fixture";
@@ -566,5 +570,61 @@ describe("US-3.2 immutable offer and exact human review",()=>{
    expect((await stackRequest(req("POST",wsA,{operation:"create",input:{...stackInput,agencyId:agencyB},privacyReviewed:true}),s,wsA)).status).toBe(400);
    expect((await stackRequest(req("POST",wsA,{operation:"create",input:stackInput,privacyReviewed:true},"https://evil.test"),s,wsA)).status).toBe(403);
    expect((await stackRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
+ });
+});
+
+describe("US-3.3 approved offer to immutable PATH blueprint",()=>{
+ async function session(user:string):Promise<PathSession>{
+   await asUser(user);
+   const rpc=async<T>(q:string,args:unknown[])=>(await db.query<{r:T|null}>(q,args)).rows[0].r;
+   return {kind:"ready",list:w=>rpc<PathState>("select public.list_path_blueprints($1) r",[w]),generate:(w,x)=>rpc<PathMutation>("select public.create_path_blueprint($1,$2,true) r",[w,JSON.stringify(x)])};
+ }
+ async function offerVersion(w=wsA,user=alice,approved=true,entryPrice=9900){
+   await asUser(user);const x={...stackInput,entryPricePaise:entryPrice,entryCostPaise:1000};
+   const made=(await db.query<{r:{offer:StackRecord}}>("select public.create_stack_offer($1,$2,true) r",[w,JSON.stringify(x)])).rows[0].r.offer;
+   if(!approved)return made;
+   const r=(await db.query<{r:{offer:StackRecord}}>("select public.review_stack_offer($1,$2,$3,'approve',$4) r",[w,made.id,made.payload_hash,JSON.stringify(stackChecks)])).rows[0].r.offer;
+   expect(r.status).toBe("approved");return r;
+ }
+ function req(method:string,w:string,body?:unknown,origin="https://app.test"){return new Request("https://app.test/api/workspaces/"+w+"/path",{method,headers:{"origin":origin,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});}
+ async function gen(o:StackRecord,user=alice,w=wsA,overrides:Partial<typeof pathInput>={}){return pathRequest(req("POST",w,{operation:"generate",privacyReviewed:true,input:{...pathInput,offerId:o.id,offerHash:o.payload_hash,...overrides}}),await session(user),w);}
+ it("persists approved linkage, SQL and TS math parity, scenario and exact source hash with metadata audit",async()=>{
+   const o=await offerVersion(),r=await gen(o);expect(r.status).toBe(201);const b=(await r.json()).blueprint as PathRecord;
+   expect(b).toMatchObject({offer_id:o.id,offer_hash:o.payload_hash,template_version:1,funnel_type:"direct",recommendation:"direct",result_json:{basePaise:200000,checkoutPaise:202500,projectedPaise:207500}});
+   const l=await pathRequest(req("GET",wsA),await session(alice),wsA);expect(l.headers.get("cache-control")).toContain("no-store");const state=await l.json() as PathState;
+   const option=state.offers.find(x=>x.id===o.id)!;expect(option).not.toHaveProperty("offerDoc");expect(state.blueprints.find(x=>x.id===b.id)).toEqual(b);expect(buildBlueprint(b.input_json,option).aov).toEqual(b.result_json);
+   await sql("reset role");expect((await db.query("select event_type from security_audit_events where target_id=$1",[b.id])).rows).toEqual([{event_type:"path_created"}]);
+ });
+ it("rejects pending offer or stale hash; lists only approved offers",async()=>{
+   const o=await offerVersion(wsA,alice,false);expect((await gen(o)).status).toBe(409);
+   const l=await pathRequest(req("GET",wsA),await session(alice),wsA);expect((await l.json()).offers.some((x:{id:string})=>x.id===o.id)).toBe(false);
+   const approved=await offerVersion();expect((await gen(approved,alice,wsA,{offerHash:"f".repeat(64)})).status).toBe(409);
+ });
+ it("enforces approved ₹99 entry for workshop and preserves manual override",async()=>{
+   const o=await offerVersion();const r=await gen(o,alice,wsA,{selection:"workshop",tier:"entry"});expect(r.status).toBe(201);expect((await r.json()).blueprint).toMatchObject({funnel_type:"workshop",recommendation:"direct",result_json:{basePaise:9900}});
+   expect((await gen(o,alice,wsA,{selection:"workshop",tier:"better"})).status).toBe(422);
+   const o2=await offerVersion(wsA,alice,true,20000);expect((await gen(o2,alice,wsA,{selection:"workshop",tier:"entry"})).status).toBe(422);
+ });
+ it("denies foreign and unassigned workspaces, foreign offer ID, viewer access, and audits denials",async()=>{
+   const o=await offerVersion();expect((await gen(o,bob,wsB)).status).toBe(404);
+   expect((await gen(o,alice,wsB)).status).toBe(404);expect((await gen(o,viewer,wsA)).status).toBe(404);
+   expect((await pathRequest(req("GET",wsA2),await session(alice),wsA2)).status).toBe(404);
+   await asUser(bob);expect((await db.query("select id from path_blueprints where workspace_id=$1",[wsA])).rows).toEqual([]);
+   await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation in ('path_create','path_read')")).rows.length).toBeGreaterThanOrEqual(4);
+ });
+ it("rejects direct writes, forged preselected options and spoofed requests",async()=>{
+   const o=await offerVersion(),r=await gen(o);const b=(await r.json()).blueprint as PathRecord;
+   await asUser(alice);await expect(db.query("update path_blueprints set result_json='{}' where id=$1",[b.id])).rejects.toThrow();
+   await expect(db.query("delete from path_blueprints where id=$1",[b.id])).rejects.toThrow();
+   await expect(db.query("select public.create_path_blueprint($1,$2,true)",[wsA,JSON.stringify({...pathInput,offerId:o.id,offerHash:o.payload_hash,bump:{...pathInput.bump,defaultSelected:true}})])).rejects.toThrow();
+   const s=await session(alice);expect((await pathRequest(req("POST",wsA,{operation:"generate",privacyReviewed:true,input:{...pathInput,offerId:o.id,offerHash:o.payload_hash,basePaise:1}}),s,wsA)).status).toBe(400);
+   expect((await pathRequest(req("POST",wsA,{operation:"generate",privacyReviewed:true,input:pathInput},"https://evil.test"),s,wsA)).status).toBe(403);
+   expect((await pathRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
+ });
+ it("SQL independently matches half-up rounding and all six recommendation types",async()=>{
+   const o=await offerVersion();const e={label:"Optional",pricePaise:1,takeRateBps:5000,defaultSelected:false as const};
+   for(const [goal,type] of [["sale","direct"],["email_lead","lead_magnet"],["workshop","workshop"],["conversation","whatsapp"],["consultation","call_booking"],["cart","ecommerce"]] as const){
+     const r=await gen(o,alice,wsA,{goal,tier:"entry",bump:e,upsell:e});expect(r.status).toBe(201);expect((await r.json()).blueprint).toMatchObject({funnel_type:type,recommendation:type,result_json:{basePaise:9900,checkoutPaise:9901,projectedPaise:9901}});
+   }
  });
 });

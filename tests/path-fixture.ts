@@ -1,0 +1,4 @@
+import type {OfferOption,PathInput} from "../lib/path/model";
+import {stackInput} from "./stack-fixture";
+export const offer:OfferOption={id:"60000000-0000-0000-0000-000000000001",payload_hash:"a".repeat(64),goal:stackInput.goal,avatar:stackInput.avatar,entryPricePaise:9900,tiers:stackInput.tiers.map(({scope,pricePaise})=>({scope,pricePaise})),specificOutcome:stackInput.specificOutcome,deliveryScope:stackInput.deliveryScope,deliveryDays:stackInput.deliveryDays};
+export const pathInput:PathInput={offerId:offer.id,offerHash:offer.payload_hash,goal:"sale",readiness:"warm",selection:"auto",tier:"better",adHeadline:"Fictional launch planning workshop",quickProof:"Fictional source reference",objections:"Fictional scope and terms",bump:{label:"Workbook",pricePaise:10000,takeRateBps:2500,defaultSelected:false},upsell:{label:"Extra session",pricePaise:50000,takeRateBps:1000,defaultSelected:false}};

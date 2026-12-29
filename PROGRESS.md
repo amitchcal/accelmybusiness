@@ -85,3 +85,10 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 135 automated checks passed (12 new), TypeScript, production build and three HTTP smoke checks passed. US-3.1 GitHub Actions CI passed.
 - Manual attachments rather than automatic Brain/DEPTH handoff, estimated contribution rather than net profit, no legal certification or Tier 1 inference. Hosted Auth/PostgREST, browser acceptance and downstream PATH integration remain pending.
 - Next implementation: US-3.3 PATH Funnel Blueprint & Trust-Sequencing Mapper.
+
+## US-3.3: PATH funnel blueprint and trust sequencing (local implementation)
+- Six funnel patterns, declared-goal and audience-readiness/price heuristic, manual override, exact approved STACK version/tier linkage and ₹99 workshop entry-price eligibility. Message match, quick proof early, full objections before handoff, lead opt-in before nurture and separate follow-up steps. Claims remain [VERIFY].
+- Unticked optional order bump/upsell; exact paise and basis-point checkout and blended AOV scenario with independent SQL arithmetic and half-up aggregate rounding. AOV is conditional on initial paid buyers, not conversion forecast or profit. Scoped immutable planning snapshots, template version, SHA-256 hash, audit, export and approved offer handoff.
+- 149 automated checks passed (14 new), TypeScript, production build and three HTTP smoke checks passed. US-3.2 GitHub Actions CI passed.
+- Tier 2 inference, hosted Auth/PostgREST and browser acceptance, actual page generation and external integrations, proof/claims and add-on commercial validation remain pending. Goal/price recommendations and timing are heuristic, not observed conversion performance. No deployment or live actions.
+- Epic 3 local implementation complete (US-3.1–3.3), not production acceptance. Next implementation: US-4.1 Blueprint-to-Landing-Page Generator.
