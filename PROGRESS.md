@@ -5,7 +5,7 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 | Phase | State | Evidence |
 |---|---|---|
 | 0 Foundation | Local foundation PASS; hosted gate pending | Next.js production build, strict TypeScript, 23 tests (13 utility, 10 database security), migration, routing/redaction/economics modules |
-| 1 Governance & Business Brain | In progress | US-1.1–1.3 local implementation; hosted gate pending. US-2.1–2.3 pending. |
+| 1 Governance & Business Brain | In progress | US-1.1–1.3 and US-2.1 local implementation; hosted gate pending. US-2.2–2.3 pending. |
 | 2 Research, offers, funnels, pages | Pending | US-3.1–3.3; US-4.1–4.3 |
 | 3 Paid acquisition | Pending | US-5.1–5.3 |
 | 4 SEO/GEO/content | Pending | US-6.1–6.4 |
@@ -47,3 +47,11 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - TypeScript, production build and all five HTTP smoke checks passed.
 - US-1.2 GitHub Actions CI passed. Hosted Auth/PostgREST, interactive browser acceptance and real AI/workflow adapter integration remain pending. No credentials or live services accessed.
 - Next implementation: US-2.1 Four-Organ Business Brain and versioned RAG knowledge base.
+
+
+## US-2.1: Four-organ Business Brain (local implementation)
+- Nine-question sequential interview covering four organs, immutable release candidates, SHA-256 owner-only sign-off, atomic publication and archive of previous active version.
+- Four documents and nine local lexical pgvector chunks per release; 1536-dimensional vectors, cosine HNSW index created. Active-only scoped evidence retrieval with sources and gap admission. Exact price recall and deliberately missing fact: 10/10 deterministic stress checks verified in local fixtures.
+- 79 automated checks passed (15 new). TypeScript, production build and four HTTP smoke checks passed. US-1.3 GitHub Actions CI passed.
+- Fixed guided interview (not adaptive AI), lexical feature vectors (not provider semantic embeddings), and deterministic stress test (not external AI reasoning). Unsaved interview answers remain in browser memory until final submit. Hosted Auth/PostgREST and interactive browser verification remain pending.
+- Next implementation: US-2.2 five-layer prompt library and reusable skill registry.

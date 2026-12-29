@@ -1,3 +1,5 @@
+import {brainRequest,type BrainSession} from "../lib/brain/http";
+import type {Answers,BrainState,BrainMutation,Evidence,StressReport,Release} from "../lib/brain/model";
 import {approvalRequest,type ApprovalSession} from "../lib/approvals/http";
 import type {Approval,ApprovalList,Submission,Decision,MutationResult} from "../lib/approvals/model";
 import {economicsRequest,type EconomicsSession} from "../lib/economics/http";
@@ -30,10 +32,10 @@ beforeAll(async()=>{
  db=new PGlite({extensions:{vector}});await db.waitReady;
  await sql(rolesFixture);
  const base="supabase/migrations/";for(const file of readdirSync(base).filter(x=>x.endsWith(".sql")).sort())await sql(readFileSync(base+file,"utf8"));
- await sql(`insert into auth.users values ('${alice}'),('${bob}'),('${viewer}');
+ await sql(`insert into auth.users values ('${alice}'),('${bob}'),('${viewer}'),('30000000-0000-0000-0000-000000000004'),('30000000-0000-0000-0000-000000000005');
  insert into public.agencies(id,name) values ('${agencyA}','Agency A'),('${agencyB}','Agency B');
  insert into public.workspaces(id,agency_id,name) values ('${wsA}','${agencyA}','Workspace A'),('${wsB}','${agencyB}','Workspace B'),('${wsA2}','${agencyA}','Another client');
- insert into public.workspace_members(agency_id,workspace_id,user_id,role) values ('${agencyA}','${wsA}','${alice}','owner'),('${agencyB}','${wsB}','${bob}','editor'),('${agencyA}','${wsA}','${viewer}','client_viewer');
+ insert into public.workspace_members(agency_id,workspace_id,user_id,role) values ('${agencyA}','${wsA}','${alice}','owner'),('${agencyB}','${wsB}','${bob}','editor'),('${agencyA}','${wsA}','${viewer}','client_viewer'),('${agencyA}','${wsA}','30000000-0000-0000-0000-000000000004','admin'),('${agencyA}','${wsA}','30000000-0000-0000-0000-000000000005','manager');
  insert into public.offers_funnels(id,agency_id,workspace_id,name) values ('${offerA}','${agencyA}','${wsA}','Offer A'),('${offerB}','${agencyB}','${wsB}','Offer B'),(gen_random_uuid(),'${agencyA}','${wsA2}','Other client');
  insert into public.leads(agency_id,workspace_id,email) values ('${agencyA}','${wsA}','fictional@example.test');
  insert into public.approval_queue(agency_id,workspace_id,action_type,payload_json,diff_preview,payload_hash,requested_by) values ('${agencyA}','${wsA}','draft','{}','sample',repeat('a',64),'${alice}');`);
@@ -66,10 +68,7 @@ describe("US-1.1 authenticated workspace HTTP contract backed by PostgreSQL RLS"
    }};
  }
  async function audits(){await sql("reset role");return (await db.query<{actor_id:string;attempted_workspace_id:string;operation:string}>("select actor_id,attempted_workspace_id,operation from private.workspace_access_denials order by id")).rows;}
- beforeAll(async()=>{
-   await sql("reset role");
-   await sql(`insert into auth.users values ('${admin}'),('${manager}'); insert into workspace_members(agency_id,workspace_id,user_id,role) values ('${agencyA}','${wsA}','${admin}','admin'),('${agencyA}','${wsA}','${manager}','manager');`);
- });
+
  it("returns only the assigned workspace and never caches",async()=>{
    const response=await workspaceRequest(request("GET"),await session(alice));
    expect(response.status).toBe(200);expect(response.headers.get("cache-control")).toContain("no-store");
@@ -276,5 +275,91 @@ describe("US-1.3 approval queue with PostgreSQL isolation and immutable transiti
    expect((await approvalRequest(req("POST",wsA,undefined,submission(k(11)),"https://evil.test"),s,wsA)).status).toBe(403);
    expect((await approvalRequest(req("POST",wsA,undefined,{...submission(k(11)),reviewed_by:alice}),s,wsA)).status).toBe(400);
    await asUser("","anon");await expect(db.query("select public.list_my_approvals(null)")).rejects.toThrow();
+ });
+});
+
+describe("US-2.1 Business Brain versioning, active evidence and vector isolation",()=>{
+ const manager="30000000-0000-0000-0000-000000000005",admin="30000000-0000-0000-0000-000000000004";
+ const missing="20000000-0000-0000-0000-000000000099";
+ const answers:Answers={brand_audience:"Fictional boutique owners seeking reliable storefronts.",brand_tone:"Calm, practical, plain language. Avoid hype.",offer_product:"Fictional storefront starter package.",offer_price:"₹1,299 including GST; no recurring fee.",offer_proof:"No testimonials documented.",faq_common:"Delivery is five business days.",objection_response:"Do not promise guaranteed sales.",sop_delivery:"Collect brief, deliver draft, request feedback.",sop_quality:"Verify copy, links and accessibility."};
+ const req=(method:string,w:string,body?:unknown,origin="https://example.test")=>new Request("https://example.test/api/workspaces/"+w+"/brain",{method,headers:{origin,"content-type":"application/json"},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ async function session(user:string):Promise<Extract<BrainSession,{kind:"ready"}>>{
+   await asUser(user);
+   return {kind:"ready",list:async w=>(await db.query<{result:BrainState|null}>("select public.list_workspace_brain($1) result",[w])).rows[0].result,
+   submit:async(w,x)=>(await db.query<{result:BrainMutation|null}>("select public.submit_workspace_brain($1,$2::jsonb) result",[w,JSON.stringify(x)])).rows[0].result,
+   review:async(w,id,op,h)=>(await db.query<{result:BrainMutation|null}>("select public.review_workspace_brain($1,$2,$3,$4) result",[w,id,op,h])).rows[0].result,
+   search:async(w,q)=>(await db.query<{result:Evidence[]|null}>("select public.search_workspace_brain($1,$2) result",[w,q])).rows[0].result,
+   stress:async w=>(await db.query<{result:StressReport|null}>("select public.stress_workspace_brain($1) result",[w])).rows[0].result};
+ }
+ async function submit(user:string,w:string,x:Answers){const r=await brainRequest(req("POST",w,{operation:"submit",answers:x}),await session(user),w);expect(r.status).toBe(201);return (await r.json()).release as Release;}
+ const review=(user:string,w:string,r:Release,operation:"publish"|"reject",hash=r.content_hash)=>session(user).then(s=>brainRequest(req("POST",w,{operation,releaseId:r.id,expectedHash:hash}),s,w));
+ it("starts empty, creates pending version with four documents, nine 1536-dim vectors and SHA-256",async()=>{
+   const first=await brainRequest(req("GET",wsA),await session(alice),wsA);expect((await first.json()).releases).toEqual([]);
+   const r=await submit(manager,wsA,answers);expect(r).toMatchObject({version:1,status:"pending_review",submitted_by:manager,reviewed_by:null,answers});expect(r.content_hash).toMatch(/^[a-f0-9]{64}$/);
+   await sql("reset role");
+   const docs=(await db.query<{organ:string;is_active:boolean}>("select organ,is_active from business_brain_docs where release_id=$1",[r.id])).rows;expect(docs.map(x=>x.organ).sort()).toEqual(["brand_voice","faq_objections","offer","sop"]);expect(docs.every(x=>!x.is_active)).toBe(true);
+   const chunks=(await db.query<{dim:number}>("select extensions.vector_dims(c.embedding) dim from brain_chunks c join business_brain_docs d on d.id=c.doc_id where d.release_id=$1",[r.id])).rows;expect(chunks).toHaveLength(9);expect(chunks.every(x=>x.dim===1536)).toBe(true);
+   expect((await db.query("select indexname from pg_indexes where indexname='brain_local_vector_hnsw'")).rows).toHaveLength(1);
+ });
+ it("pending knowledge is not retrievable and overlapping submission conflicts",async()=>{
+   const s=await session(alice);expect(await s.search(wsA,"exact price")).toEqual([]);expect((await s.stress(wsA))?.version).toBeNull();
+   expect((await brainRequest(req("POST",wsA,{operation:"submit",answers}),s,wsA)).status).toBe(409);
+ });
+ it("requires owner sign-off, exact reviewed hash and logs actor and hash",async()=>{
+   const state=await (await session(alice)).list(wsA);const r=state!.releases[0];
+   expect((await review(admin,wsA,r,"publish")).status).toBe(404);expect((await review(alice,wsA,r,"publish","f".repeat(64))).status).toBe(409);
+   const res=await review(alice,wsA,r,"publish");expect(res.status).toBe(200);const active=(await res.json()).release;expect(active).toMatchObject({status:"active",reviewed_by:alice,content_hash:r.content_hash});expect(active.reviewed_at).toBeTruthy();
+   expect((await review(alice,wsA,r,"publish")).status).toBe(409);
+   await sql("reset role");const event=(await db.query<{actor_id:string;metadata:{content_hash:string}}>("select actor_id,metadata from security_audit_events where target_id=$1 and event_type='brain_published'",[r.id])).rows[0];expect(event.actor_id).toBe(alice);expect(event.metadata.content_hash).toBe(r.content_hash);
+ });
+ it("retrieves active evidence via lexical vector and returns gap on unrelated query",async()=>{
+   const s=await session(alice),r=await brainRequest(req("POST",wsA,{operation:"search",query:"exact price currency taxes"}),s,wsA);expect(r.status).toBe(200);const body=await r.json();
+   expect(body.mode).toBe("local_lexical");expect(body.evidence[0]).toMatchObject({factKey:"offer_price",answer:answers.offer_price,version:1});
+   expect(await s.search(wsA,"quasar magnetosphere")).toEqual([]);
+   expect(await s.search(wsA,"the and of")).toEqual([]);
+ });
+ it("runs ten deterministic tests, including exact price and deliberate missing fact",async()=>{
+   const res=await brainRequest(req("POST",wsA,{operation:"stress"}),await session(alice),wsA);expect(res.status).toBe(200);
+   const report=(await res.json()).report as StressReport;expect(report).toMatchObject({version:1,passed:10,total:10});expect(report.items).toHaveLength(10);
+   expect(report.items.find(x=>x.key==="offer_price")).toMatchObject({answer:answers.offer_price,expected:answers.offer_price,pass:true});
+   expect(report.items[9]).toMatchObject({answer:null,expected:null,pass:true,docId:null});
+ });
+ it("publishes v1.1 atomically: previous version archived and previous price excluded",async()=>{
+   const changed={...answers,offer_price:"₹1,499 including GST."};const r=await submit(alice,wsA,changed);expect(r.version).toBe(2);
+   const before=await (await session(alice)).stress(wsA);expect(before?.version).toBe(1);
+   expect((await review(alice,wsA,r,"publish")).status).toBe(200);
+   const s=await session(alice),state=await s.list(wsA);expect(state?.releases.map(x=>[x.version,x.status])).toEqual([[2,"active"],[1,"archived"]]);
+   const evidence=await s.search(wsA,"exact price currency taxes");expect(evidence?.[0].answer).toBe(changed.offer_price);expect(evidence?.every(x=>x.version===2)).toBe(true);
+   const after=await s.stress(wsA);expect(after?.passed).toBe(10);expect(after?.items.find(x=>x.key==="offer_price")?.answer).toBe(changed.offer_price);
+   await sql("reset role");expect((await db.query("select count(*)::int n from business_brain_docs where workspace_id=$1 and is_active",[wsA])).rows).toEqual([{n:4}]);
+ });
+ it("rejecting a new version does not change the active brain",async()=>{
+   const r=await submit(manager,wsA,{...answers,offer_price:"Rejected test price"});expect((await review(alice,wsA,r,"reject")).status).toBe(200);
+   const s=await session(alice);expect((await s.stress(wsA))?.version).toBe(2);expect((await s.list(wsA))?.releases.find(x=>x.id===r.id)?.status).toBe("rejected");
+ });
+ it("isolates cross-agency, same-agency unassigned and unknown workspace requests",async()=>{
+   const other=await submit(bob,wsB,{...answers,offer_price:"Private fictional B price"});
+   const s=await session(alice);
+   for(const w of [wsB,wsA2,missing]){
+     expect((await brainRequest(req("GET",w),s,w)).status).toBe(404);
+     expect((await brainRequest(req("POST",w,{operation:"search",query:"price"}),s,w)).status).toBe(404);
+     expect((await brainRequest(req("POST",w,{operation:"stress"}),s,w)).status).toBe(404);
+   }
+   expect((await review(alice,wsA,other,"publish")).status).toBe(404);
+   await asUser(alice);expect((await db.query("select * from brain_releases where workspace_id=$1",[wsB])).rows).toEqual([]);
+   expect((await db.query("select * from brain_chunks where workspace_id=$1",[wsB])).rows).toEqual([]);
+   await sql("reset role");expect((await db.query("select * from private.workspace_access_denials where actor_id=$1 and operation like 'brain_%'",[alice])).rows.length).toBeGreaterThanOrEqual(10);
+ });
+ it("client viewers are excluded and direct mutations rejected",async()=>{
+   const s=await session(viewer);expect((await brainRequest(req("GET",wsA),s,wsA)).status).toBe(404);expect((await brainRequest(req("POST",wsA,{operation:"submit",answers}),s,wsA)).status).toBe(404);
+   await asUser(alice);await expect(db.query("update brain_releases set answers='{}'")).rejects.toThrow();await expect(db.query("delete from brain_chunks")).rejects.toThrow();
+   await sql("reset role");await expect(db.query("update brain_releases set answers='{}' where workspace_id=$1",[wsA])).rejects.toThrow();await expect(db.query("update brain_chunks set fact_answer='unreviewed' where workspace_id=$1",[wsA])).rejects.toThrow();
+ });
+ it("rejects malformed/forged commands, anonymous callers and cross-origin POST",async()=>{
+   expect((await brainRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
+   expect((await brainRequest(req("GET",wsA),{kind:"unconfigured"},wsA)).status).toBe(503);
+   const s=await session(alice);expect((await brainRequest(req("POST",wsA,{operation:"search",query:"price"},"https://evil.test"),s,wsA)).status).toBe(403);
+   expect((await brainRequest(req("POST",wsA,{operation:"submit",answers:{...answers,agency_id:agencyB}}),s,wsA)).status).toBe(400);
+   await asUser("","anon");await expect(db.query("select public.list_workspace_brain($1)",[wsA])).rejects.toThrow();
  });
 });
