@@ -8,7 +8,7 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 | 1 Governance & Business Brain | Local implementation complete | US-1.1–1.3 and US-2.1–2.3; hosted acceptance pending. |
 | 2 Research, offers, funnels, pages | Local implementation complete | US-3.1–3.3 and US-4.1–4.3; hosted acceptance pending. |
 | 3 Paid acquisition | Local implementation complete | US-5.1–5.3; hosted and live platform acceptance pending. |
-| 4 SEO/GEO/content | In progress | US-6.1 local audit; US-6.2–6.4 pending. |
+| 4 SEO/GEO/content | In progress | US-6.1–6.2 local implementation; US-6.3–6.4 pending. |
 | 5 CRM/automation/payments | Pending | US-7.1–7.4 |
 | 6 Analytics/reporting/QA | Pending | US-8.1–8.2 |
 
@@ -142,3 +142,11 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 228 automated checks passed (10 new); strict TypeScript, production build and four HTTP smoke checks passed. US-5.3 GitHub Actions CI passed. Chromium executable unavailable.
 - Actual browser JS-disabled rendering, full site crawl, live network security acceptance, full schema validation and rich-result eligibility, independent field/index/citation integrations, distributed rate limits, durable review history, Tier 1 inference, hosted Auth/PostgREST and interactive browser acceptance pending.
 - Next: US-6.2 Answer-First Content & Schema Generator (with Chunk Test).
+
+## US-6.2: Answer-first content & schema generator (local implementation)
+- Extractive source sections from topic brief/existing draft; deterministic sentence partition (150–400 words when feasible), question H2s, 2–3 sentence candidate answer openings, explicit subject, unique heading, contextual reference and evidence/placeholder checks. Preserves normalized source text without generated factual claims or statistics; failed chunks remain visible and block reviewed export.
+- 20 topic FAQ templates with supplied verified answers and source references, explicit [DATA NEEDED] gaps, optional real two-option comparison table or user-confirmed N/A. JSON-LD Organization/LocalBusiness/Person/Product/sameAs/FAQPage supplied fields only, strict type and minimum-property validation; incomplete nodes omitted and flagged.
+- Exact report HMAC workspace receipt (30-minute expiry), owner/admin/manager factual and original-data attestation, no export with unresolved structural/evidence/schema/comparison gaps. Reviewed escaped Markdown, JSON-LD and source manifest export; no publication, inference, durable review history or raw source persistence. Separate server-only optional signing key.
+- 239 automated tests passed (11 new), strict TypeScript, production build and four HTTP smoke checks passed. US-6.1 GitHub Actions CI passed. Chromium binary remains unavailable.
+- Actual Tier 2 inference/PII integration, semantic answer relevance and true standalone test, independent fact/original-data and full vocabulary/rich-result verification, live deployment/ranking/citation, durable reviewer workflow, hosted Auth/PostgREST and interactive browser acceptance pending.
+- Next: US-6.3 1-to-12 Mother-Content & Video Script Factory.
