@@ -1,3 +1,6 @@
+import {stackRequest,type StackSession} from "../lib/stack/http";
+import type {StackState,StackMutation,StackRecord} from "../lib/stack/model";
+import {stackInput,stackChecks} from "./stack-fixture";
 import {researchRequest,type ResearchSession} from "../lib/research/http";
 import type {ResearchAccess} from "../lib/research/model";
 import {input as researchInput} from "./research-fixture";
@@ -517,5 +520,51 @@ describe("US-3.1 research workspace authorization",()=>{
    expect((await researchRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
    await expect(db.query("select public.research_workspace_access($1,'write')",[wsA])).rejects.toThrow();
    await asUser(alice,"anon");await expect(db.query("select public.research_workspace_access($1,'research_read')",[wsA])).rejects.toThrow();
+ });
+});
+
+describe("US-3.2 immutable offer and exact human review",()=>{
+ async function session(user:string):Promise<StackSession>{
+   await asUser(user);
+   const rpc=async<T>(q:string,args:unknown[])=> (await db.query<{r:T|null}>(q,args)).rows[0].r;
+   return {kind:"ready",list:w=>rpc<StackState>("select public.list_stack_offers($1) r",[w]),create:(w,x)=>rpc<StackMutation>("select public.create_stack_offer($1,$2,true) r",[w,JSON.stringify(x)]),review:(w,id,h,d,c)=>rpc<StackMutation>("select public.review_stack_offer($1,$2,$3,$4,$5) r",[w,id,h,d,c===null?null:JSON.stringify(c)])};
+ }
+ function req(method:string,w:string,body?:unknown,origin="https://app.test"){return new Request("https://app.test/api/workspaces/"+w+"/stack",{method,headers:{"origin":origin,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});}
+ async function create(user=alice,w=wsA,input=stackInput){const r=await stackRequest(req("POST",w,{operation:"create",input,privacyReviewed:true}),await session(user),w);expect(r.status).toBe(201);return (await r.json()).offer as StackRecord;}
+ async function review(user:string,w:string,o:StackRecord,decision:"approve"|"reject"="approve",hash=o.payload_hash){return stackRequest(req("POST",w,{operation:"review",id:o.id,expectedHash:hash,decision,checklist:decision==="approve"?stackChecks:null}),await session(user),w);}
+ it("persists an exact immutable snapshot and approved checklist with transactional audit",async()=>{
+   const o=await create();expect(o.input_json).toEqual(stackInput);expect(o.status).toBe("pending_review");
+   const s=await session(alice),l=await stackRequest(req("GET",wsA),s,wsA);expect(l.headers.get("cache-control")).toContain("no-store");expect((await l.json()).offers.find((x:StackRecord)=>x.id===o.id)).toEqual(o);
+   expect((await review(alice,wsA,o,"approve","a".repeat(64))).status).toBe(409);
+   const r=await review(alice,wsA,o);expect(r.status).toBe(200);expect((await r.json()).offer).toMatchObject({status:"approved",reviewed_by:alice,review_checklist:stackChecks});
+   expect((await review(alice,wsA,o)).status).toBe(409);
+   await sql("reset role");expect((await db.query<{event_type:string}>("select event_type from security_audit_events where target_id=$1 order by created_at",[o.id])).rows.map(x=>x.event_type)).toEqual(["stack_created","stack_approved"]);
+ });
+ it("blocks approval in SQL when any paid level fails the exact margin threshold",async()=>{
+   const o=await create(alice,wsA,{...stackInput,entryCostPaise:19000});
+   expect((await review(alice,wsA,o)).status).toBe(422);
+   await asUser(alice);const r=await db.query<{status:string}>("select status from stack_offer_versions where id=$1",[o.id]);expect(r.rows[0].status).toBe("pending_review");
+ });
+ it("enforces role and tenant access, with audit on denied operations",async()=>{
+   const ob=await create(bob,wsB);expect((await review(bob,wsB,ob)).status).toBe(404);
+   expect((await review(alice,wsA,ob)).status).toBe(404);
+   for(const [user,w] of [[alice,wsB],[alice,wsA2],[viewer,wsA]])expect((await stackRequest(req("GET",w),await session(user),w)).status).toBe(404);
+   await asUser(alice);expect((await db.query("select id from stack_offer_versions where workspace_id=$1",[wsB])).rows).toEqual([]);
+   await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation in ('stack_read','stack_review')")).rows.length).toBeGreaterThanOrEqual(5);
+ });
+ it("rejects direct writes, malformed SQL payloads, unchecked approvals, and missing privacy ack",async()=>{
+   const o=await create();await asUser(alice);
+   await expect(db.query("update stack_offer_versions set status='approved' where id=$1",[o.id])).rejects.toThrow();
+   await expect(db.query("delete from stack_offer_versions where id=$1",[o.id])).rejects.toThrow();
+   await expect(db.query("select public.create_stack_offer($1,$2,true)",[wsA,JSON.stringify({...stackInput,tiers:[stackInput.tiers[2],stackInput.tiers[1],stackInput.tiers[0]]})])).rejects.toThrow();
+   await expect(db.query("select public.create_stack_offer($1,$2,false)",[wsA,JSON.stringify(stackInput)])).rejects.toThrow();
+   await expect(db.query("select public.review_stack_offer($1,$2,$3,'approve',$4)",[wsA,o.id,o.payload_hash,JSON.stringify({...stackChecks,honestPricing:false})])).rejects.toThrow();
+ });
+ it("rejects cross-origin, spoofing, and anonymous requests; rejection is irreversible",async()=>{
+   const o=await create();expect((await review(alice,wsA,o,"reject")).status).toBe(200);expect((await review(alice,wsA,o)).status).toBe(409);
+   const s=await session(alice);
+   expect((await stackRequest(req("POST",wsA,{operation:"create",input:{...stackInput,agencyId:agencyB},privacyReviewed:true}),s,wsA)).status).toBe(400);
+   expect((await stackRequest(req("POST",wsA,{operation:"create",input:stackInput,privacyReviewed:true},"https://evil.test"),s,wsA)).status).toBe(403);
+   expect((await stackRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
  });
 });

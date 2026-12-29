@@ -78,3 +78,10 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 123 automated checks passed (13 new), TypeScript, production build and three HTTP smoke checks passed. US-2.3 GitHub Actions CI passed.
 - Tier 1/2 semantic inference, true external corroboration and source independence, durable research history, Offer/Audience handoff, hosted Auth/PostgREST and interactive browser verification remain pending. Keyword-based research does not establish market demand.
 - Next implementation: US-3.2 STACK Offer Builder & Value Ladder Architect.
+
+## US-3.2: STACK offer builder and value ladder (local implementation)
+- Guided Offer Doc and Audience Profile v2 excerpt attachments, specific outcome/time compression, controlled assurance category and terms, bonuses, Good/Better/Best pricing with middle tier highlighted, subjective Value Equation, three MAGIC naming candidates and five-level value ladder.
+- Exact integer paise calculations with conservative basis-point margin and independently enforced SQL target for all four paid levels. Scoped immutable offer snapshots, SHA-256 payload fingerprint, complete human checklist and one terminal internal approval/rejection; role and tenant denial auditing. No automatic publishing/spending or external inference.
+- 135 automated checks passed (12 new), TypeScript, production build and three HTTP smoke checks passed. US-3.1 GitHub Actions CI passed.
+- Manual attachments rather than automatic Brain/DEPTH handoff, estimated contribution rather than net profit, no legal certification or Tier 1 inference. Hosted Auth/PostgREST, browser acceptance and downstream PATH integration remain pending.
+- Next implementation: US-3.3 PATH Funnel Blueprint & Trust-Sequencing Mapper.

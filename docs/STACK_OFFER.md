@@ -1,0 +1,18 @@
+# US-3.2: STACK Offer Builder and Value Ladder
+
+## Workflow
+- Open STACK Offer Studio from an assigned client workspace. Owners/admins/managers/editors can create and read versions; only owners/admins/managers can decide the internal review.
+- Paste authorized, manually privacy-reviewed excerpts of the client's Offer Doc and Audience Profile v2. Current handoff is manual text attachment, not automatic retrieval; excerpts are persisted in the scoped offer version. Do not paste personal or restricted data. The HTTP layer applies the existing best-effort PII scanner; the direct database RPC requires acknowledgment and checks basic email/long-digit patterns. Neither proves anonymization.
+- Fill specific desired outcome, delivery scope and days, the controlled assurance option (none, delivery, revision, refund), proposed terms and bonuses. Outcomes are labeled hypotheses; a selected assurance category does not establish actual control or legality. Free-form terms and evidence are checked by a human.
+- Enter pre-GST prices and all estimated costs (delivery, bonuses, acquisition, expected refund and fees) in INR; storage uses integer paise. Entry, Good, Better and Best must increase strictly. Target margin is 0.01–100%. Contribution = price minus entered cost. Percentage is conservatively rounded down to basis points; target comparison uses exact multiplication. Each paid tier and entry must meet the chosen target to approve; free resource acquisition costs and overhead not entered are not modeled. This is estimated contribution, not net profit or a pricing recommendation.
+- Rate desired outcome, perceived likelihood, time delay and effort from 1–10. The Value Equation uses (outcome × likelihood) / (delay × effort), rounded to 2 decimals. Subjective planning score, not validated demand or probability.
+- MAGIC working interpretation: Magnet, Avatar, Goal, Interval, Container. Three combined name candidates only; no external inference, claims validation or naming-rights clearance. Highlight Better as the middle structural tier, not as a validated best seller.
+- The canvas displays one-page offer content, three prices and margin results, five-level ladder (free resource, entry, Good, Better, Best), naming and value score. Preview, submit or copy an existing version into a new draft.
+
+## Persistence and gate
+New stack_offer_versions table uses explicit workspace/agency foreign key, RLS, no direct authenticated writes, immutable input JSON and database SHA-256 canonical JSON fingerprint. Every create and decision has a metadata audit event. SQL independently validates shape, integer bounds, tier order and margin eligibility; approval requires the exact pending version hash, five explicit checklist acknowledgments and reviewer role, with one terminal decision. Denied access is audited. Versions are standalone snapshots, and an authenticated user can copy a prior version and create a new one.
+
+Approval is internal planning only, not legal clearance or approval to deploy, publish, spend, or send. No external AI or channel calls occur. Source evidence and truthfulness cannot be automatically established by the checklist. The exact approved version can be used as an input boundary for the next PATH story. The legacy offers_funnels foundation table is not modified or treated as approved STACK content.
+
+## Remaining acceptance
+Hosted Supabase, authenticated browser interaction, Tier 1 inference, automatic Brain/DEPTH attachments, verified market claims, guarantee/legal review and actual downstream handoff are pending. The current workflow uses user-entered evidence, cost assumptions and subjective scores, not provider outputs or certified compliance.
