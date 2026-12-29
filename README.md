@@ -4,10 +4,11 @@ AI Digital Marketing & Growth Agency Operating System (original specification na
 
 ## Recovery and development status
 
-The recovered specification contains 25 stories in eight epics. No previous source code was found. The repository now contains a locally tested Phase 0 foundation, not a production system.
+The recovered specification contains 25 stories in eight epics. No previous source code was found. The repository contains the locally tested foundation and initial US-1.1 workspace isolation implementation, not a production system.
 
 - [Complete story vault](docs/recovery/AccelYourBusiness_User_Stories_and_Master_Build_Prompt.txt)
 - [Recovery provenance](docs/recovery/README_Recovery_Handoff.md)
+- [Workspace access and hosted acceptance checklist](docs/WORKSPACE_ACCESS.md)
 - [Progress and release gates](PROGRESS.md)
 - [Foundation architecture and limitations](docs/FOUNDATION.md)
 

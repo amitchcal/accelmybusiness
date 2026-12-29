@@ -5,7 +5,7 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 | Phase | State | Evidence |
 |---|---|---|
 | 0 Foundation | Local foundation PASS; hosted gate pending | Next.js production build, strict TypeScript, 23 tests (13 utility, 10 database security), migration, routing/redaction/economics modules |
-| 1 Governance & Business Brain | Pending | US-1.1–1.3; US-2.1–2.3 |
+| 1 Governance & Business Brain | In progress | US-1.1 local implementation; hosted gate pending. US-1.2–1.3 and US-2.1–2.3 pending. |
 | 2 Research, offers, funnels, pages | Pending | US-3.1–3.3; US-4.1–4.3 |
 | 3 Paid acquisition | Pending | US-5.1–5.3 |
 | 4 SEO/GEO/content | Pending | US-6.1–6.4 |
@@ -21,3 +21,11 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 - No production release, live integrations, or real customer data authorized.
 
 See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
+
+## US-1.1: Workspace isolation and role-based access (local implementation)
+- Implemented authenticated workspace list, detail and rename APIs, plus sign-in/sign-out and a role-aware workspace page.
+- Database RPCs execute as the authenticated invoker under RLS. Only workspace owners/admins may rename; no tenant identifier, role or membership is writable by the client.
+- Denied valid-ID read/rename attempts through these RPCs are logged to a private append-only audit table with verified actor, attempted ID, operation and timestamp; inaccessible and nonexistent IDs return the same generic 404.
+- Local PostgreSQL/RLS-backed HTTP handler tests cover two agencies, an unassigned workspace in the same agency, nonexistent IDs, all five roles, anonymous access, spoofed fields, cross-origin mutation and generic failures. Next step: hosted two-account Auth/PostgREST verification and audit query using an authorized sandbox.
+- Direct raw PostgREST queries remain RLS-filtered but are not guaranteed to emit a denied-row audit entry. Future domain API routes must explicitly implement this audit contract. No hosted Supabase changes, real client data, new account provisioning or live integrations were performed.
+- Status: **local PASS, hosted acceptance pending**. US-1.2 (persisted economics calculator) is the next implementation story once this baseline is checked in.
