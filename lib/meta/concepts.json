@@ -1,0 +1,56 @@
+[
+  {
+    "key": "testimonial",
+    "label": "Customer voice",
+    "visual": "Interview a real, consenting customer about a specific experience. Show the speaker with a clean quote card and context.",
+    "sequence": "Problem context → authentic experience → documented quote → invitation",
+    "evidence": "Written permission, original recording and substantiation; no invented quote.",
+    "headline": "Customer perspectives",
+    "primaryText": "Explore the service and review verified customer feedback when available."
+  },
+  {
+    "key": "founder",
+    "label": "Founder explanation",
+    "visual": "Founder speaks direct to camera; explain why the offering exists, how it works, and limitations.",
+    "sequence": "Origin story → approach → scope → invitation",
+    "evidence": "Real founder, identity and accurate explanation.",
+    "headline": "Meet the team",
+    "primaryText": "Meet the people behind the service and review how it works."
+  },
+  {
+    "key": "demo",
+    "label": "Product demonstration",
+    "visual": "Film the actual product or delivery process with close-ups and understandable steps; no simulated result presented as real.",
+    "sequence": "Starting point → live walkthrough → what is included → invitation",
+    "evidence": "Real demo footage and accurate scope.",
+    "headline": "See the process",
+    "primaryText": "Explore a demonstration of the service and the steps involved."
+  },
+  {
+    "key": "problem",
+    "label": "Problem education",
+    "visual": "Show a fictional, generic workflow scenario with diagrams. Explain the problem category without asserting a personal attribute.",
+    "sequence": "Common workflow challenge → explanation → possible approach → invitation",
+    "evidence": "Clearly labeled illustrative scenario; no targeting sensitive traits.",
+    "headline": "Explore the approach",
+    "primaryText": "Learn about common workflow challenges and explore the available approach."
+  },
+  {
+    "key": "proof",
+    "label": "Evidence walkthrough",
+    "visual": "Present a real documented artefact or case result with methodology, period, context and limitations; use a neutral placeholder until verified.",
+    "sequence": "Evidence question → method → documented artefact → limitations",
+    "evidence": "Source evidence, permissions, context and claim review; no fabricated metrics.",
+    "headline": "Review the evidence",
+    "primaryText": "Explore the evidence behind the service when documented results are available."
+  },
+  {
+    "key": "offer",
+    "label": "Offer breakdown",
+    "visual": "Use a clean visual of deliverables, scope and visible terms. Explain the selected tier and next step without false scarcity.",
+    "sequence": "What is included → delivery scope → terms → invitation",
+    "evidence": "Approved final total, tax, terms, refund and availability.",
+    "headline": "Explore the offer",
+    "primaryText": "Review the service details, inclusions and applicable terms."
+  }
+]

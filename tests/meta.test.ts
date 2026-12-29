@@ -1,0 +1,10 @@
+import {describe,it,expect} from "vitest";
+import {CONCEPTS,allocation,parseInput,parseCommand} from "../lib/meta/model";
+import {metaInput} from "./meta-fixture";
+describe("US-5.1 campaign allocation and input contract",()=>{
+ it("has six distinct visual concepts and conservative neutral copy",()=>{expect(CONCEPTS.map(c=>c.key)).toEqual(["testimonial","founder","demo","problem","proof","offer"]);for(const k of ["visual","sequence","evidence","headline","primaryText"] as const)expect(new Set(CONCEPTS.map(c=>c[k])).size).toBe(6);expect(CONCEPTS.every(c=>!/\b(?:you|your|yours|yourself)\b/i.test(c.primaryText))).toBe(true);});
+ it("allocates remainder exactly and treats test and scale as alternatives",()=>{expect(allocation(100003,"three_ad_sets",5000)).toEqual({coldBudgetPaise:80003,warmBudgetPaise:20000,weeklyColdEventsAtCeiling:112,weeklyWarmEventsAtCeiling:28,requiredDailyNetPaise:35715});expect(allocation(100003,"two_campaigns",5000).warmBudgetPaise).toBe(0);expect(allocation(100003,"two_campaigns",5000).coldBudgetPaise).toBe(100003);});
+ it("handles zero ceiling and exact large integer arithmetic",()=>{expect(allocation(500,"three_ad_sets",0).weeklyColdEventsAtCeiling).toBeNull();expect(allocation(5000000000,"two_campaigns",1).weeklyColdEventsAtCeiling).toBe(35000000000);expect(()=>allocation(499,"two_campaigns",1)).toThrow();});
+ it("requires valid source, privacy-reviewed copy and budget bounds, rejects injected fields",()=>{expect(parseInput(metaInput)).toEqual(metaInput);for(const x of [{...metaInput,dailyBudgetPaise:1000.5},{...metaInput,privacyReviewed:false},{...metaInput,copy:"x"},{...metaInput,draftCopy:"customer@example.test"},{...metaInput,campaignCode:"x 123"},{...metaInput,offerHash:"x"}])expect(()=>parseInput(x)).toThrow();});
+ it("approvals require exact plan id/hash, no spoofed approval state",()=>{const x={operation:"submit",id:metaInput.offerId,expectedHash:metaInput.offerHash};expect(parseCommand(x)).toEqual(x);expect(()=>parseCommand({...x,approvalStatus:"approved"})).toThrow();expect(()=>parseCommand({...x,expectedHash:"x"})).toThrow();});
+});

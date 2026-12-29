@@ -1,0 +1,2 @@
+import type {Input} from "../lib/meta/model";
+export const metaInput:Input={offerId:"60000000-0000-0000-0000-000000000001",offerHash:"a".repeat(64),economicsId:"60000000-0000-0000-0000-000000000002",tier:"better",structure:"three_ad_sets",event:"lead",dailyBudgetPaise:100003,campaignCode:"Workshop_launch",draftCopy:"Are you diabetic? Guaranteed income. Explore the workshop.",privacyReviewed:true};

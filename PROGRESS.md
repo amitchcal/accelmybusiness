@@ -5,9 +5,9 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 | Phase | State | Evidence |
 |---|---|---|
 | 0 Foundation | Local foundation PASS; hosted gate pending | Next.js production build, strict TypeScript, 23 tests (13 utility, 10 database security), migration, routing/redaction/economics modules |
-| 1 Governance & Business Brain | In progress | US-1.1–1.3 and US-2.1–2.2 local implementation; hosted gate pending. US-2.3 pending. |
-| 2 Research, offers, funnels, pages | Pending | US-3.1–3.3; US-4.1–4.3 |
-| 3 Paid acquisition | Pending | US-5.1–5.3 |
+| 1 Governance & Business Brain | Local implementation complete | US-1.1–1.3 and US-2.1–2.3; hosted acceptance pending. |
+| 2 Research, offers, funnels, pages | Local implementation complete | US-3.1–3.3 and US-4.1–4.3; hosted acceptance pending. |
+| 3 Paid acquisition | In progress | US-5.1 local planning implementation; US-5.2–5.3 pending. |
 | 4 SEO/GEO/content | Pending | US-6.1–6.4 |
 | 5 CRM/automation/payments | Pending | US-7.1–7.4 |
 | 6 Analytics/reporting/QA | Pending | US-8.1–8.2 |
@@ -113,3 +113,10 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - Rules are English-oriented heuristics plus self-reported human observations, not actual live-flow inspection, policy-link verification or proof. Tier 1 AI, hosted Auth/PostgREST, real browser/checkout tests, sector-specific legal review and outbound payload binding remain pending.
 - 185 automated checks passed (11 new), strict TypeScript, production build, three HTTP smoke checks passed. US-4.2 GitHub Actions CI passed; Chromium unavailable.
 - Epic 4 local implementation complete (US-4.1–4.3), not production acceptance. Next: US-5.1 Meta Ads 2026 Campaign & Creative Concept Studio.
+
+## US-5.1: Meta campaign and creative concept studio (local planning implementation)
+- Approved STACK offer/tier and exact saved economics linkage; two-campaign Testing ABO/Scaling CBO or three-ad-set Testing/Winners/Retargeting, named ad hierarchy, phased non-additive budgets and intended cold exclusions (buyers 180d, leads and engaged 30d). 80/20 internal net budget default for three-set structure, exact integer scenario at net CPL/CPA ceiling and per-ad-set 50-event reference, not forecast.
+- Six distinct fixed concept briefs with evidence and neutral replacement templates; conservative source-copy screening, no second-person personal attributes copied into generated text, Reels 9:16 and internal feed 4:5 guides, dynamic ID-based UTM parameter template. All claims, assets and live placement/audience controls require review.
+- Immutable plan hash, scoped database RLS and exact central human-review envelope, review link and compliance-not-verified/launch-disabled gate; zero economics blocks queue submission. No actual account, audience, tracking, publishing or spend integration.
+- 196 automated checks passed (11 new); strict TypeScript, production build and four HTTP smoke checks passed; local Chromium remains unavailable. US-4.3 GitHub Actions CI passed.
+- Tier 1/2 inference, custom tailored copy, actual creative assets, hosted Auth/PostgREST and browser checks, platform policy/safe zone/audience overlap and exact compliance-to-outbound binding remain pending. Next: US-5.2 Google Ads Search, PMax & Negative Keyword Manager.

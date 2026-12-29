@@ -1,3 +1,6 @@
+import {metaRequest,type Session as MetaSession} from "../lib/meta/http";
+import {CONCEPTS as META_CONCEPTS,allocation as metaAllocation,type Input as MetaInput,type Plan as MetaPlan,type State as MetaState,type Mutation as MetaMutation,type Submit as MetaSubmit,type Gate as MetaGate} from "../lib/meta/model";
+import {metaInput} from "./meta-fixture";
 import {complianceRequest} from "../lib/compliance/http";
 import {RULES,initialObservations,type Audit} from "../lib/compliance/model";
 import {cleanInput as cleanCompliance} from "./compliance-fixture";
@@ -772,5 +775,66 @@ describe("US-4.3 database-derived audit, authorization and fail-closed exact-ver
    expect((await complianceRequest(req("POST",wsA,{operation:"create",input:cleanCompliance()},"https://evil.test"),await session(alice),wsA)).status).toBe(403);
    expect((await complianceRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
    await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation like 'compliance_%'")).rows.length).toBeGreaterThanOrEqual(3);
+ });
+});
+
+describe("US-5.1 Meta plan source binding, phased allocation, creative and central human gate",()=>{
+ async function session(user:string):Promise<Extract<MetaSession,{kind:"ready"}>>{
+   await asUser(user);const rpc=async<T>(q:string,args:unknown[])=>(await db.query<{r:T|null}>(q,args)).rows[0].r;
+   return {kind:"ready",list:w=>rpc<MetaState>("select public.list_meta_studio($1) r",[w]),create:(w,x)=>rpc<MetaMutation>("select public.create_meta_plan($1,$2) r",[w,JSON.stringify(x)]),submit:(w,id,h)=>rpc<MetaSubmit>("select public.submit_meta_plan($1,$2,$3) r",[w,id,h]),gate:(w,id,h)=>rpc<MetaGate>("select public.check_meta_plan_gate($1,$2,$3) r",[w,id,h])};
+ }
+ function req(method:string,w:string,body?:unknown,origin="https://app.test"){return new Request("https://app.test/api/workspaces/"+w+"/meta",{method,headers:{origin,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});}
+ async function sources(approved=true,econ=sample,w=wsA,user=alice){await asUser(user);
+   const o=(await db.query<{r:{offer:StackRecord}}>("select public.create_stack_offer($1,$2,true) r",[w,JSON.stringify(stackInput)])).rows[0].r.offer;
+   if(approved)await db.query("select public.review_stack_offer($1,$2,$3,'approve',$4)",[w,o.id,o.payload_hash,JSON.stringify(stackChecks)]);
+   const e=(await db.query<{r:Sheet}>("select public.save_workspace_economics($1,$2) r",[w,JSON.stringify(econ)])).rows[0].r;
+   return {...metaInput,offerId:o.id,offerHash:o.payload_hash,economicsId:e.id};
+ }
+ async function create(input:MetaInput,user=alice,w=wsA){const r=await metaRequest(req("POST",w,{operation:"create",input}),await session(user),w);expect(r.status).toBe(201);return (await r.json()).plan as MetaPlan;}
+ async function op(p:MetaPlan,operation:"submit"|"gate",user=alice,w=wsA,h=p.payload_hash){return metaRequest(req("POST",w,{operation,id:p.id,expectedHash:h}),await session(user),w);}
+ it("builds exact approved sources, six distinct briefs, named ads, safe zones and screened neutral copy",async()=>{
+   const x=await sources(),p=await create(x),r=p.result_json;
+   expect(p.offer_hash).toBe(x.offerHash);expect(p.economics_id).toBe(x.economicsId);expect(r).toMatchObject(metaAllocation(x.dailyBudgetPaise,x.structure,r.eventCeilingPaise));
+   expect(r.macPaise).toBe(calculateSheet(sample).mac);expect(r.eventCeilingPaise).toBe(calculateSheet(sample).maxLeadCost);
+   expect(r.concepts).toHaveLength(6);expect(r.concepts.map(c=>c.key)).toEqual(META_CONCEPTS.map(c=>c.key));expect(r.concepts.every(c=>!/\b(you|your|diabetic|guaranteed income)\b/i.test(c.primaryText))).toBe(true);
+   expect(r.copySignals.map(s=>s.id)).toEqual(expect.arrayContaining(["personal_attributes","income_claim","second_person"]));
+   expect(r.adSets.find(s=>s.key==="testing")?.ads).toHaveLength(6);expect(r.utm).toContain("{{campaign.id}}");expect(r.utm).toContain("{{ad.id}}");expect(r.safeZones.map(s=>s.ratio)).toEqual(["9:16","4:5"]);expect(r.launchAllowed).toBe(false);
+ });
+ it("uses alternate cold phases and mutually exclusive intended warm/cold audience maps in both structures",async()=>{
+   const x=await sources();
+   for(const structure of ["three_ad_sets","two_campaigns"] as const){const p=await create({...x,structure,event:"purchase"}),r=p.result_json;
+     expect(r).toMatchObject(metaAllocation(x.dailyBudgetPaise,structure,r.eventCeilingPaise));expect(r.eventCeilingPaise).toBe(calculateSheet(sample).maxNetMediaCpa);
+     for(const phase of ["test","scale_only"] as const)expect(r.adSets.filter(s=>s.phase===phase||s.phase==="both").reduce((acc,s)=>acc+s.budgetPaise,0)).toBe(x.dailyBudgetPaise);
+     expect(r.adSets.filter(s=>s.key!=="retargeting").every(s=>["buyers_180d","leads_30d","engaged_30d"].every(a=>s.exclude.includes(a)))).toBe(true);expect(r.adSets.find(s=>s.key==="winners")?.phase).toBe("scale_only");
+     expect(r.campaigns.length).toBe(structure==="two_campaigns"?2:1);
+   }
+ });
+ it("blocks pending or mismatched offers, foreign workspace and invalid payloads",async()=>{
+   const x=await sources(false);expect((await metaRequest(req("POST",wsA,{operation:"create",input:x}),await session(alice),wsA)).status).toBe(409);
+   const y=await sources();expect((await metaRequest(req("POST",wsA,{operation:"create",input:{...y,offerHash:"f".repeat(64)}}),await session(alice),wsA)).status).toBe(409);
+   expect((await metaRequest(req("POST",wsB,{operation:"create",input:y}),await session(bob),wsB)).status).toBe(404);
+   await asUser(alice);await expect(db.query("select public.create_meta_plan($1,$2)",[wsA,JSON.stringify({...y,live:true})])).rejects.toThrow();
+ });
+ it("submits idempotent exact envelope to central queue; verifies human review but not compliance or launch",async()=>{
+   const p=await create(await sources());expect((await op(p,"gate")).status).toBe(422);expect((await op(p,"submit",alice,wsA,"b".repeat(64))).status).toBe(409);
+   const s=await op(p,"submit");expect(s.status).toBe(200);const q=(await s.json()).entry as Approval;expect(q.payload_json.after).toContain(p.payload_hash);expect(q.payload_json.targetRef).toBe("meta:"+p.id);
+   expect((await (await op(p,"submit")).json()).entry.id).toBe(q.id);expect((await op(p,"gate")).status).toBe(422);
+   await asUser(alice);const approved=(await db.query<{r:{entry:Approval}}>("select public.decide_workspace_approval($1,$2,'approve',$3) r",[wsA,q.id,q.payload_hash])).rows[0].r.entry;expect(approved.status).toBe("approved");
+   const g=await op(p,"gate");expect(g.status).toBe(200);expect(await g.json()).toMatchObject({humanApprovalRecorded:true,complianceVerified:false,launchAllowed:false});
+   expect((await op(p,"gate",alice,wsA,"b".repeat(64))).status).toBe(422);
+ });
+ it("rejects spoofed central approval envelope and blocks economics with no event ceiling",async()=>{
+   const p=await create(await sources());await asUser(alice);
+   const fake=(await db.query<{r:{entry:Approval}}>("select public.submit_workspace_approval($1,$2,true,'publish_ad',$3) r",[wsA,p.id,JSON.stringify({targetRef:"meta:"+p.id,before:"None",after:"unrelated approval"})])).rows[0].r.entry;
+   await db.query("select public.decide_workspace_approval($1,$2,'approve',$3)",[wsA,fake.id,fake.payload_hash]);expect((await op(p,"gate")).status).toBe(422);expect((await op(p,"submit")).status).toBe(409);
+   const blocked=await create(await sources(true,{...sample,desiredProfit:200000}));expect(blocked.result_json.eventCeilingPaise).toBe(0);expect((await op(blocked,"submit")).status).toBe(422);
+ });
+ it("denies other workspaces and viewers, direct mutations, anonymous and cross-origin calls",async()=>{
+   const p=await create(await sources());expect((await op(p,"submit",bob,wsB)).status).toBe(404);expect((await op(p,"gate",viewer,wsA)).status).toBe(404);
+   await asUser(bob);expect((await db.query("select id from meta_campaign_plans where workspace_id=$1",[wsA])).rows).toEqual([]);
+   await asUser(alice);await expect(db.query("update meta_campaign_plans set payload_hash=$1 where id=$2",["a".repeat(64),p.id])).rejects.toThrow();
+   expect((await metaRequest(req("POST",wsA,{operation:"submit",id:p.id,expectedHash:p.payload_hash},"https://evil.test"),await session(alice),wsA)).status).toBe(403);
+   expect((await metaRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
+   await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation like 'meta_%'")).rows.length).toBeGreaterThanOrEqual(3);
  });
 });
