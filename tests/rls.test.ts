@@ -1,3 +1,6 @@
+import {complianceRequest} from "../lib/compliance/http";
+import {RULES,initialObservations,type Audit} from "../lib/compliance/model";
+import {cleanInput as cleanCompliance} from "./compliance-fixture";
 import {microRequest,type MicroSession} from "../lib/micro/http";
 import type {MicroState,Mutation as MicroMutation,ToolRecord,Kind} from "../lib/micro/model";
 import {casesMatch} from "../lib/micro/engine";
@@ -721,5 +724,53 @@ describe("US-4.2 exact SQL cases, hand verification and gated embed export",()=>
    const t=await create("package"),s=await session(alice),body={operation:"review",id:t.id,expectedHash:t.payload_hash,decision:"reject",manualResults:null,acknowledged:true};
    expect((await microRequest(req("POST",wsA,body),s,wsA)).status).toBe(200);expect((await verify(t)).status).toBe(409);expect((await exportTool(t)).status).toBe(409);
    expect((await microRequest(req("POST",wsA,{operation:"create",logic:microLogic("fee")},"https://evil.test"),s,wsA)).status).toBe(403);expect((await microRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
+ });
+});
+
+describe("US-4.3 database-derived audit, authorization and fail-closed exact-version prerequisite",()=>{
+ async function session(user:string):Promise<Extract<import("../lib/compliance/http").Session,{kind:"ready"}>>{
+   await asUser(user);const rpc=async<T>(q:string,args:unknown[])=>(await db.query<{r:T|null}>(q,args)).rows[0].r;
+   return {kind:"ready",list:w=>rpc<import("../lib/compliance/model").State>("select public.list_compliance_audits($1) r",[w]),create:(w,x)=>rpc<import("../lib/compliance/model").Mutation>("select public.create_compliance_audit($1,$2) r",[w,JSON.stringify(x)]),review:(w,id,h,d)=>rpc<import("../lib/compliance/model").Mutation>("select public.review_compliance_audit($1,$2,$3,$4,true) r",[w,id,h,d]),gate:(w,id,h)=>rpc<import("../lib/compliance/model").Gate>("select public.check_compliance_gate($1,$2,$3) r",[w,id,h])};
+ }
+ function req(method:string,w:string,body?:unknown,origin="https://app.test"){return new Request("https://app.test/api/workspaces/"+w+"/compliance",{method,headers:{origin,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});}
+ async function create(x:import("../lib/compliance/model").Input=cleanCompliance(),user=alice,w=wsA){const r=await complianceRequest(req("POST",w,{operation:"create",input:x}),await session(user),w);expect(r.status).toBe(201);return (await r.json()).audit as Audit;}
+ async function review(a:Audit,user=alice,w=wsA,hash=a.payload_hash,decision="clear"){return complianceRequest(req("POST",w,{operation:"review",id:a.id,expectedHash:hash,decision,acknowledged:true}),await session(user),w);}
+ async function gate(a:Audit,user=alice,w=wsA,hash=a.payload_hash){return complianceRequest(req("POST",w,{operation:"gate",id:a.id,expectedHash:hash}),await session(user),w);}
+ it("catalog and database rules match and flag all thirteen classes using deterministic signals",async()=>{
+   await sql("reset role");const dbRules=(await db.query<{id:string;framework:string;pattern:string}>("select id,framework,pattern from private.compliance_rules() order by id")).rows;expect(dbRules).toEqual(RULES.map(({id,framework,pattern})=>({id,framework,pattern})).sort((a,b)=>a.id.localeCompare(b.id)));
+   const copy="Resetting timer. Pre-ticked order bump. No, I prefer to stay poor. Must install. Cannot cancel. Hide the decline button. Advertised offer unavailable. Hidden GST. Hide the sponsored label. Repeat the popup after decline. Uncheck to not. Charge after cancellation. Your device is infected.";
+   const a=await create({...cleanCompliance(),copy});expect(a.findings.filter(f=>f.state==="blocked").map(f=>f.id).sort()).toEqual(RULES.filter(r=>r.framework==="CCPA").map(r=>r.id).sort());expect((await review(a)).status).toBe(422);expect((await gate(a)).status).toBe(422);
+ });
+ it("finds missing policy links and channel wording, income, health and personal attributes",async()=>{
+   const a=await create({...cleanCompliance(),kind:"checkout",copy:"Guaranteed income. Miracle cure. Are you diabetic? Contact us via WhatsApp or email."});
+   for(const id of ["policy_links","whatsapp_consent","email_consent","income_claim","health_claim","personal_attributes"])expect(a.findings.find(f=>f.id===id)?.state).toBe("blocked");
+   expect((await review(a)).status).toBe(422);
+ });
+ it("no signals is not a pass; all unknown and observed issues block",async()=>{
+   const a=await create({...cleanCompliance(),observations:initialObservations()});expect(a.findings.every(f=>f.state==="unknown")).toBe(true);expect((await review(a)).status).toBe(422);
+   const b=await create({...cleanCompliance(),observations:{...cleanCompliance().observations,subscription_trap:"issue"}});expect(b.findings.find(f=>f.id==="subscription_trap")?.state).toBe("blocked");expect((await review(b)).status).toBe(422);
+ });
+ it("allows only exact hash reviewer clearance, refuses replay or altered hash; actual launch remains off",async()=>{
+   const a=await create();expect((await gate(a)).status).toBe(422);expect((await review(a,alice,wsA,"a".repeat(64))).status).toBe(409);
+   const r=await review(a);expect(r.status).toBe(200);expect((await r.json()).audit.status).toBe("cleared");
+   const g=await gate(a);expect(g.status).toBe(200);expect(await g.json()).toMatchObject({complianceCleared:true,launchAllowed:false,payloadHash:a.payload_hash});
+   expect((await gate(a,alice,wsA,"b".repeat(64))).status).toBe(422);expect((await review(a)).status).toBe(409);
+   await sql("reset role");expect((await db.query("select event_type from security_audit_events where target_id=$1 order by created_at",[a.id])).rows).toEqual([{event_type:"compliance_audit_created"},{event_type:"compliance_audit_cleared"}]);
+ });
+ it("forces saved landing placeholder issues and checks exact linked source hash",async()=>{
+   await asUser(alice);const d=(await db.query<{id:string;payload_hash:string}>("select id,payload_hash from landing_drafts where workspace_id=$1 limit 1",[wsA])).rows[0];expect(d).toBeDefined();
+   const x={...cleanCompliance(),kind:"landing" as const,copy:"",landingId:d.id,landingHash:d.payload_hash};const a=await create(x);
+   expect(a.landing_hash).toBe(d.payload_hash);for(const id of ["proof","policy_links","email_consent","whatsapp_consent","privacy_notice"])expect(a.findings.find(f=>f.id===id)?.state).toBe("blocked");
+   expect((await review(a)).status).toBe(422);expect((await complianceRequest(req("POST",wsA,{operation:"create",input:{...x,landingHash:"a".repeat(64)}}),await session(alice),wsA)).status).toBe(409);
+ });
+ it("denies editors clearance, other tenants, direct writes, cross-origin and anonymous",async()=>{
+   const b=await create(cleanCompliance(),bob,wsB);expect((await review(b,bob,wsB)).status).toBe(404);const a=await create();
+   expect((await gate(a,bob,wsB)).status).toBe(404);expect((await review(a,viewer,wsA)).status).toBe(404);
+   await asUser(bob);expect((await db.query("select id from compliance_audits where workspace_id=$1",[wsA])).rows).toEqual([]);
+   await asUser(alice);await expect(db.query("update compliance_audits set status='cleared' where id=$1",[a.id])).rejects.toThrow();
+   await expect(db.query("delete from compliance_audits where id=$1",[a.id])).rejects.toThrow();
+   expect((await complianceRequest(req("POST",wsA,{operation:"create",input:cleanCompliance()},"https://evil.test"),await session(alice),wsA)).status).toBe(403);
+   expect((await complianceRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
+   await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation like 'compliance_%'")).rows.length).toBeGreaterThanOrEqual(3);
  });
 });

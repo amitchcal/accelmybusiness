@@ -106,3 +106,10 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 174 automated checks passed (13 new), TypeScript, production build and three HTTP smoke checks passed. US-4.1 GitHub Actions CI passed. Local Chromium binary remains unavailable.
 - Hosted Auth/PostgREST/browser and target-host embed acceptance, Tier 1 inference, arbitrary custom logic, lead integration, real lender/fee validation and publication/compliance remain pending.
 - Next implementation: US-4.3 India Regulatory & Dark Pattern Compliance Auditor.
+
+## US-4.3: India regulatory and dark-pattern compliance auditor (local implementation)
+- 22 versioned checks including all 13 CCPA dark patterns, ASCI substantiation, DPDP readiness/marketing consent, policy links, Meta attributes and Google misrepresentation. Accepts pasted public-facing ad, landing and checkout text/flow observations or exact saved landing source. SQL scans text signals and known template deficiencies, records immutable hash-bound findings; unknown and issues block internal clearance.
+- Owner/admin/manager exact-version human clearance or rejection; no override of unknown/blocked findings, stale hash, replay, direct writes or cross-tenant access. Compliance-only database prerequisite and downloadable report; no external publishing, no legal certification. Existing landing drafts contain hard blockers.
+- Rules are English-oriented heuristics plus self-reported human observations, not actual live-flow inspection, policy-link verification or proof. Tier 1 AI, hosted Auth/PostgREST, real browser/checkout tests, sector-specific legal review and outbound payload binding remain pending.
+- 185 automated checks passed (11 new), strict TypeScript, production build, three HTTP smoke checks passed. US-4.2 GitHub Actions CI passed; Chromium unavailable.
+- Epic 4 local implementation complete (US-4.1–4.3), not production acceptance. Next: US-5.1 Meta Ads 2026 Campaign & Creative Concept Studio.
