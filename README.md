@@ -2,16 +2,21 @@
 
 AI Digital Marketing & Growth Agency Operating System (original specification name: AccelYourBusiness).
 
-## Recovery baseline | 29 December 2026
+## Recovery and development status
 
-This private repository was verified empty before initialization. The recovered Google Drive handoff contains the full 25-story vault across 8 epics and Phase 0-6 master engineering specification, not yesterday's source code. Do not mark any story implemented until code and acceptance tests prove it.
+The recovered specification contains 25 stories in eight epics. No previous source code was found. The repository now contains a locally tested Phase 0 foundation, not a production system.
+
+- [Complete story vault](docs/recovery/AccelYourBusiness_User_Stories_and_Master_Build_Prompt.txt)
+- [Recovery provenance](docs/recovery/README_Recovery_Handoff.md)
+- [Progress and release gates](PROGRESS.md)
+- [Foundation architecture and limitations](docs/FOUNDATION.md)
+
+## Developer checks
+Node 24 recommended. Run `npm ci`, `npm run check`, then `npm run dev`. The initial local preview is at http://localhost:3000. No credentials are required for the foundation preview. Configure authorized sandbox services using the template in `.env.example`; never commit actual secrets.
 
 ## Development protocol
 
-- GitHub is the durable source of truth. Commit and push scoped changes after every verified story or phase.
-- Preserve the recovered requirements unchanged in `docs/recovery/` and maintain `PROGRESS.md` and `CLAUDE.md`.
-- Start at Phase 0 (Next.js / TypeScript / Tailwind / Supabase / RLS / AI routing / PII scrubbing / deterministic economics).
-- Keep secrets out of Git; use environment variables and `.env.example` only.
-- Do not connect live accounts or execute outbound actions without explicit authorization and required human approval.
-
-Current status: repository initialized; implementation and tests not yet started.
+- GitHub is the durable source of truth. Commit scoped changes after each verified story or phase.
+- Preserve the recovered document and maintain PROGRESS.md and CLAUDE.md.
+- All 25 stories remain pending until their complete acceptance criteria pass.
+- Do not connect live accounts, send messages, publish advertisements or change budgets without the owner's required approval.
