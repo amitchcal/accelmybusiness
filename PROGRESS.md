@@ -70,3 +70,11 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 110 automated checks passed (15 new), including header preservation, redaction, HMAC verification, altered content, access control and simulation audit. TypeScript, production build and three HTTP smoke checks passed. US-2.2 GitHub Actions CI passed.
 - Hosted secret provisioning, Auth/PostgREST and interactive browser checks, Tier 3 detection, actual provider dispatch gate and live transmission acceptance remain pending. Zero raw identifiers transmitted is simulation metadata, not proof of anonymization or legal compliance.
 - Next implementation: US-3.1 DEPTH research, competitor teardown and voice-of-customer miner.
+
+## US-3.1: DEPTH research, competitor teardown and voice-of-customer miner (local implementation)
+- Authenticated workspace evidence intake: 2–30 pasted ads, 30–50 distinct reviews, optional supplementary sources; exact quotes with source IDs and URLs, duplicate and PII screening, manual privacy acknowledgment. No source scraping or external inference.
+- Deterministic six-theme three-column Gap Map, verbatim pain/desire signals with unclassified review access, weighted evidence-priority scorecard and one-page decision/pre-mortem. Every candidate and advertised statement remains [VERIFY]. Human source check needs two distinct publisher/site-family/quote sources, explicit acknowledgment and explanation; it records an assertion, not verified fact.
+- Local downloadable JSON packet, no persisted research inputs/outputs or browser storage. Workspace authorization and denied-target audit RPC, owner/admin/manager/editor only.
+- 123 automated checks passed (13 new), TypeScript, production build and three HTTP smoke checks passed. US-2.3 GitHub Actions CI passed.
+- Tier 1/2 semantic inference, true external corroboration and source independence, durable research history, Offer/Audience handoff, hosted Auth/PostgREST and interactive browser verification remain pending. Keyword-based research does not establish market demand.
+- Next implementation: US-3.2 STACK Offer Builder & Value Ladder Architect.

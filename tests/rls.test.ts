@@ -1,3 +1,6 @@
+import {researchRequest,type ResearchSession} from "../lib/research/http";
+import type {ResearchAccess} from "../lib/research/model";
+import {input as researchInput} from "./research-fixture";
 import {privacyRequest,type PrivacySession} from "../lib/privacy/http";
 import type {PrivacyState,PrivacyMutation,PrivacyRecord} from "../lib/privacy/model";
 import {textHash} from "../lib/privacy/sign";
@@ -482,5 +485,37 @@ describe("US-2.3 privacy metadata and server-attested review gate",()=>{
    const s=await session(alice);expect((await privacyRequest(req("POST",wsA,{...command,source:"unknown"}),s,wsA)).status).toBe(400);
    expect((await privacyRequest(req("POST",wsA,command,"https://evil.test"),s,wsA)).status).toBe(403);
    expect((await privacyRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
+ });
+});
+
+describe("US-3.1 research workspace authorization",()=>{
+ async function session(user:string):Promise<ResearchSession>{
+   await asUser(user);
+   return {kind:"ready",access:async(w,op)=>(await db.query<{value:ResearchAccess|null}>("select public.research_workspace_access($1,$2) value",[w,op])).rows[0].value};
+ }
+ function req(method:string,w:string,body?:unknown,origin="https://app.test"){return new Request("https://app.test/api/workspaces/"+w+"/research",{method,headers:{"origin":origin,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});}
+ it("allows owner and scoped editor, returns source-linked report with no caching",async()=>{
+   for(const [user,w] of [[alice,wsA],[bob,wsB]]){
+     const s=await session(user),r=await researchRequest(req("POST",w,researchInput),s,w);
+     expect(r.status).toBe(200);expect(r.headers.get("cache-control")).toContain("no-store");
+     expect(await r.json()).toMatchObject({report:{version:1,externalInference:false}});
+   }
+ });
+ it("denies cross-tenant, unassigned, missing and viewer access and audits denied scope",async()=>{
+   const missing="20000000-0000-0000-0000-000000000099";
+   for(const [user,w] of [[alice,wsB],[alice,wsA2],[alice,missing],[viewer,wsA]]){
+     const s=await session(user);expect((await researchRequest(req("POST",w,researchInput),s,w)).status).toBe(404);
+   }
+   await sql("reset role");
+   const result=await db.query("select actor_id,attempted_workspace_id from private.workspace_access_denials where operation='research_run'");
+   expect(result.rows).toHaveLength(4);
+ });
+ it("rejects spoofed fields, cross-origin, anonymous and invalid operations",async()=>{
+   const s=await session(alice);
+   expect((await researchRequest(req("POST",wsA,{...researchInput,workspaceId:wsB}),s,wsA)).status).toBe(400);
+   expect((await researchRequest(req("POST",wsA,researchInput,"https://evil.test"),s,wsA)).status).toBe(403);
+   expect((await researchRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
+   await expect(db.query("select public.research_workspace_access($1,'write')",[wsA])).rejects.toThrow();
+   await asUser(alice,"anon");await expect(db.query("select public.research_workspace_access($1,'research_read')",[wsA])).rejects.toThrow();
  });
 });
