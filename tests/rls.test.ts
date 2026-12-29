@@ -1,3 +1,7 @@
+import {landingRequest,type LandingSession} from "../lib/landing/http";
+import type {LandingState,LandingMutation,LandingDraft} from "../lib/landing/model";
+import {renderLanding} from "../lib/landing/render";
+import {landingInput} from "./landing-fixture";
 import {pathRequest,type PathSession} from "../lib/path/http";
 import type {PathState,PathMutation,PathRecord} from "../lib/path/model";
 import {buildBlueprint} from "../lib/path/blueprint";
@@ -626,5 +630,48 @@ describe("US-3.3 approved offer to immutable PATH blueprint",()=>{
    for(const [goal,type] of [["sale","direct"],["email_lead","lead_magnet"],["workshop","workshop"],["conversation","whatsapp"],["consultation","call_booking"],["cart","ecommerce"]] as const){
      const r=await gen(o,alice,wsA,{goal,tier:"entry",bump:e,upsell:e});expect(r.status).toBe(201);expect((await r.json()).blueprint).toMatchObject({funnel_type:type,recommendation:type,result_json:{basePaise:9900,checkoutPaise:9901,projectedPaise:9901}});
    }
+ });
+});
+
+describe("US-4.1 immutable landing draft, scoped source linkage and review",()=>{
+ async function session(user:string):Promise<Extract<LandingSession,{kind:"ready"}>>{
+   await asUser(user);const rpc=async<T>(q:string,args:unknown[])=>(await db.query<{r:T|null}>(q,args)).rows[0].r;
+   return {kind:"ready",list:w=>rpc<LandingState>("select public.list_landing_studio($1) r",[w]),generate:(w,x)=>rpc<LandingMutation>("select public.create_landing_draft($1,$2,true) r",[w,JSON.stringify(x)]),review:(w,id,hash,checks)=>rpc<LandingMutation>("select public.record_landing_draft_review($1,$2,$3,$4,true) r",[w,id,hash,checks])};
+ }
+ function req(method:string,w:string,body?:unknown,origin="https://app.test"){return new Request("https://app.test/api/workspaces/"+w+"/landing",{method,headers:{"origin":origin,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});}
+ async function source(){const s=await session(alice),state=await s.list(wsA);expect(state?.brain).toBeTruthy();const p=state!.paths.find(p=>p.funnel_type==="direct")!;expect(p).toBeTruthy();return {...landingInput,pathId:p.id,pathHash:p.payload_hash,brainId:state!.brain!.id,brainHash:state!.brain!.content_hash};}
+ async function generate(user=alice,w=wsA,input?:typeof landingInput){const x=input??await source();return landingRequest(req("POST",w,{operation:"generate",input:x,privacyReviewed:true}),await session(user),w);}
+ async function newDraft(){const r=await generate();expect(r.status).toBe(201);return (await r.json()).draft as LandingDraft;}
+ it("links exact scoped PATH and active Brain, seeds Brain fields, locks headline and exports inert draft",async()=>{
+   const input=await source(),d=await newDraft(),s=await session(alice),r=await landingRequest(req("GET",wsA),s,wsA);expect(r.headers.get("cache-control")).toContain("no-store");const state=await r.json() as LandingState;
+   expect(state.brain?.audience).toBeTruthy();expect(state.brain).not.toHaveProperty("sop_delivery");
+   const p=state.paths.find(p=>p.id===d.path_id)!;expect(d).toMatchObject({path_hash:p.payload_hash,brain_id:input.brainId,brain_hash:input.brainHash,context_json:{headline:p.headline,basePaise:p.basePaise,copy:input.copy}});
+   expect(renderLanding(d).launchAllowed).toBe(false);expect(state.drafts.find(x=>x.id===d.id)).toEqual(d);
+   await sql("reset role");expect((await db.query("select event_type from security_audit_events where target_id=$1",[d.id])).rows).toEqual([{event_type:"landing_draft_created"}]);
+ });
+ it("rejects stale hashes, incompatible format, and missing or foreign source IDs",async()=>{
+   const x=await source();expect((await generate(alice,wsA,{...x,pathHash:"f".repeat(64)})).status).toBe(409);
+   expect((await generate(alice,wsA,{...x,brainHash:"f".repeat(64)})).status).toBe(409);
+   expect((await generate(alice,wsA,{...x,format:"workshop"})).status).toBe(422);
+   expect((await generate(alice,wsA,{...x,pathId:"60000000-0000-0000-0000-000000000099"})).status).toBe(404);
+ });
+ it("requires an active Brain rather than archived versions",async()=>{
+   const x=await source();await asUser(alice);const archival=(await db.query<{id:string;content_hash:string}>("select id,content_hash from brain_releases where status='archived' and workspace_id=$1 limit 1",[wsA])).rows[0];
+   expect(archival).toBeTruthy();expect((await generate(alice,wsA,{...x,brainId:archival.id,brainHash:archival.content_hash})).status).toBe(409);
+ });
+ it("records manual attestation only with exact draft hash and reviewer role; no manual override of hard blockers",async()=>{
+   const d=await newDraft(),body={operation:"review",draftId:d.id,expectedHash:d.payload_hash,confirmedIds:[5,6],acknowledged:true};
+   const s=await session(alice);expect((await landingRequest(req("POST",wsA,{...body,expectedHash:"f".repeat(64)}),s,wsA)).status).toBe(409);
+   const r=await landingRequest(req("POST",wsA,body),s,wsA);expect(r.status).toBe(201);expect(await r.json()).toMatchObject({outcome:"reviewed",launchAllowed:false,receipt:{draft_id:d.id,confirmed_ids:[5,6]}});
+   expect((await landingRequest(req("POST",wsA,{...body,confirmedIds:[20]}),s,wsA)).status).toBe(400);
+   await expect(db.query("select public.record_landing_draft_review($1,$2,$3,array[20],true)",[wsA,d.id,d.payload_hash])).rejects.toThrow();
+   expect((await landingRequest(req("POST",wsA,body),await session(viewer),wsA)).status).toBe(404);
+ });
+ it("denies cross-workspace source and reads, direct mutations and anonymous/cross-origin requests",async()=>{
+   const x=await source(),d=await newDraft();expect((await generate(bob,wsB,x)).status).toBe(404);
+   expect((await generate(alice,wsB,x)).status).toBe(404);expect((await landingRequest(req("GET",wsA2),await session(alice),wsA2)).status).toBe(404);
+   const s=await session(alice);await expect(db.query("update landing_drafts set context_json='{}' where id=$1",[d.id])).rejects.toThrow();await expect(db.query("delete from landing_draft_reviews")).rejects.toThrow();
+   expect((await landingRequest(req("POST",wsA,{operation:"generate",input:x,privacyReviewed:true},"https://evil.test"),s,wsA)).status).toBe(403);expect((await landingRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
+   await sql("reset role");expect((await db.query("select id from private.workspace_access_denials where operation like 'landing_%'")).rows.length).toBeGreaterThanOrEqual(4);
  });
 });

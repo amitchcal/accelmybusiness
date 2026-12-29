@@ -92,3 +92,10 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 149 automated checks passed (14 new), TypeScript, production build and three HTTP smoke checks passed. US-3.2 GitHub Actions CI passed.
 - Tier 2 inference, hosted Auth/PostgREST and browser acceptance, actual page generation and external integrations, proof/claims and add-on commercial validation remain pending. Goal/price recommendations and timing are heuristic, not observed conversion performance. No deployment or live actions.
 - Epic 3 local implementation complete (US-3.1–3.3), not production acceptance. Next implementation: US-4.1 Blueprint-to-Landing-Page Generator.
+
+## US-4.1: Blueprint-to-landing-page generator (local draft implementation)
+- Scoped exact PATH/active Brain snapshot, Brain-seeded editable public copy, five compatible page templates, locked message match, mobile responsive CSS, sticky 48px CTA, inert +91 phone form, proof/testimonial/image/video placeholders, approximate grade 5–7 readability gate.
+- Immutable draft and review receipts, 60-point local structural/manual/hard-block checklist, explicit role-scoped manual attestations with no override of blockers. Draft-only exports: HTML/CSS, Next.js static template, Elementor 0.4 JSON HTML widget, gate report. No publish API, active form, external scripts or inference.
+- 161 automated checks passed (12 new), TypeScript, production build and three HTTP smoke checks passed. US-3.3 GitHub Actions CI passed. Local Chromium executable is unavailable; interactive preview/device verification not run.
+- Elementor actual import, hosted Auth/PostgREST and browser E2E, Tier 2 inference, verified proof/assets, final tax/terms/links and integrations remain pending. Standalone CSS, not native Tailwind source. Manual checklist is a working local 60-point gate and not legal certification or the full US-4.3 scanner.
+- Next implementation: US-4.2 Interactive Lead-Magnet Micro-Tool Builder.
