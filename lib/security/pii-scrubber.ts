@@ -5,6 +5,12 @@ export function scrubPii(input:string,knownNames:readonly string[]=[]):ScrubResu
   const counts:Record<string,number>={}; let text=input;
   const redact=(pattern:RegExp,kind:string)=>{text=text.replace(pattern,()=>{counts[kind]=(counts[kind]??0)+1;return "["+kind+"_REDACTED]";});};
   // Prefer labeled credentials and IDs before overlapping generic number patterns.
+  redact(/\b(?:api[ _-]?key|access[ _-]?token|password|secret|authorization)\s*[:=]\s*["']?[^\s,;"']{3,}/gi,"SECRET");
+  redact(/\b(?:bank\s+account|account\s+(?:number|no)|a\/c|iban|ifsc|swift|routing\s+number|card\s+(?:number|no)|cvv|otp|passport\s+(?:number|no)|voter\s+id|driving\s+licen[cs]e|government\s+id)\s*[:=#-]\s*["']?[A-Z0-9][A-Z0-9 -]{2,40}(?=\s*(?:["',;\n]|$))/gi,"CREDENTIAL");
+  redact(/\b(?:date\s+of\s+birth|dob|address)\s*[:=]\s*[^;\n]{3,160}/gi,"PERSONAL_DETAIL");
+  redact(/\b[A-Z]{4}0[A-Z0-9]{6}\b/gi,"IFSC");
+  redact(/(?<!\w)\+\d{1,3}[ .-]?(?:\(?\d{2,4}\)?[ .-]?){2,4}\d{2,4}(?!\w)/g,"PHONE");
+
   redact(/\b(?:account(?:\s+(?:number|no))?|a\/c|bank\s+account|card\s+(?:number|no)|passport(?:\s+(?:number|no))?|otp|pin|cvv|aadhaar|aadhar|pan)\s*[:=#-]?\s*[A-Z0-9][A-Z0-9 -]{2,30}(?=\s*(?:[,;\n]|$))/gi,"CREDENTIAL");
   redact(/\b(?:\d[ -]?){13,19}\b/g,"LONG_NUMBER");
   redact(/\b\d{4}[ -]?\d{4}[ -]?\d{4}\b/g,"AADHAAR");

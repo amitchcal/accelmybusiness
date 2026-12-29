@@ -1,3 +1,7 @@
+import {privacyRequest,type PrivacySession} from "../lib/privacy/http";
+import type {PrivacyState,PrivacyMutation,PrivacyRecord} from "../lib/privacy/model";
+import {textHash} from "../lib/privacy/sign";
+import {rawCsv,sensitive,testPrivacyKey} from "./privacy-fixture";
 import {skillRequest,type SkillSession} from "../lib/skills/http";
 import type {SkillList,SaveResult,PrepareResult,Template,Skill} from "../lib/skills/model";
 import type {LocalRun} from "../lib/skills/run";
@@ -420,5 +424,63 @@ describe("US-2.2 workspace skill registry and active Brain injection",()=>{
    expect((await skillRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
    expect((await skillRequest(req("GET",wsA),{kind:"unconfigured"},wsA)).status).toBe(503);
    await asUser("","anon");await expect(db.query("select public.list_workspace_skills($1)",[wsA])).rejects.toThrow();
+ });
+});
+
+describe("US-2.3 privacy metadata and server-attested review gate",()=>{
+ const manager="30000000-0000-0000-0000-000000000005";
+ const req=(method:string,w:string,body?:unknown,origin="https://example.test")=>new Request("https://example.test/api/workspaces/"+w+"/privacy",{method,headers:{origin,"content-type":"application/json"},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ beforeAll(async()=>{await sql("reset role");await db.query("insert into private.privacy_signing_key(secret) values(decode($1,'hex'))",[testPrivacyKey.toString("hex")]);});
+ async function session(user:string,key:Buffer|null=testPrivacyKey):Promise<Extract<PrivacySession,{kind:"ready"}>>{
+   await asUser(user);
+   return {kind:"ready",actorId:user,key,list:async w=>(await db.query<{result:PrivacyState|null}>("select public.list_workspace_privacy($1) result",[w])).rows[0].result,
+   register:async(w,id,source,hash,count,sig)=>(await db.query<{result:PrivacyMutation|null}>("select public.register_privacy_preview($1,$2,$3,$4,$5,$6) result",[w,id,source,hash,count,sig])).rows[0].result,
+   review:async(w,id,hash,decision,sig)=>(await db.query<{result:PrivacyMutation|null}>("select public.review_privacy_preview($1,$2,$3,$4,$5) result",[w,id,hash,decision,sig])).rows[0].result};
+ }
+ async function preview(user:string,w:string){
+   const r=await privacyRequest(req("POST",w,{operation:"preview",source:"csv",raw:rawCsv,knownNames:[]}),await session(user),w);expect(r.status).toBe(201);
+   return await r.json() as {record:PrivacyRecord;maskedText:string;counts:Record<string,number>;externalInference:false};
+ }
+ async function decide(user:string,w:string,p:{record:PrivacyRecord;maskedText:string},decision:"approve"|"reject"|"simulate",text=p.maskedText){
+   const s=await session(user);return privacyRequest(req("POST",w,{operation:"review",previewId:p.record.id,expectedHash:p.record.masked_hash,maskedText:text,decision,acknowledged:true}),s,w);
+ }
+ it("scrubs before registering only metadata, never persists raw text, alias map or masked text",async()=>{
+   const p=await preview(alice,wsA);expect(p.externalInference).toBe(false);expect(p.record.status).toBe("pending_review");expect(textHash(p.maskedText)).toBe(p.record.masked_hash);for(const x of sensitive)expect(p.maskedText).not.toContain(x);
+   await sql("reset role");const receipt=(await db.query("select to_jsonb(p) r from privacy_previews p where id=$1",[p.record.id])).rows[0];const audit=(await db.query("select metadata from security_audit_events where target_id=$1",[p.record.id])).rows;
+   for(const x of sensitive){expect(JSON.stringify(receipt)).not.toContain(x);expect(JSON.stringify(audit)).not.toContain(x);}
+   expect(JSON.stringify(receipt)).not.toContain(p.maskedText);expect(audit).toHaveLength(1);
+ });
+ it("cannot simulate until exact preview is human reviewed; no external dispatch and no replay",async()=>{
+   const p=await preview(alice,wsA);
+   expect((await decide(alice,wsA,p,"simulate")).status).toBe(409);
+   expect((await decide(alice,wsA,p,"approve",p.maskedText+" altered")).status).toBe(409);
+   const approved=await decide(alice,wsA,p,"approve");expect(approved.status).toBe(200);expect((await approved.json()).record.status).toBe("reviewed");
+   const sim=await decide(alice,wsA,p,"simulate");expect(sim.status).toBe(200);expect(await sim.json()).toMatchObject({mode:"simulation_only",externalInference:false,rawIdentifiersTransmitted:0,record:{status:"simulated"}});
+   expect((await decide(alice,wsA,p,"simulate")).status).toBe(409);
+   await sql("reset role");const events=(await db.query<{event_type:string;metadata:{raw_identifiers_transmitted:number;external_inference_attempted:boolean}}>("select event_type,metadata from security_audit_events where target_id=$1 order by created_at",[p.record.id])).rows;expect(events.map(x=>x.event_type)).toEqual(["privacy_previewed","privacy_reviewed","privacy_simulated"]);expect(events.every(x=>x.metadata.raw_identifiers_transmitted===0&&!x.metadata.external_inference_attempted)).toBe(true);
+ });
+ it("rejects forged server attestations and prevents authenticated callers reading the signing key",async()=>{
+   const p=await preview(alice,wsA);await asUser(alice);const id="60000000-0000-0000-0000-000000000001";
+   await expect(db.query("select * from private.privacy_signing_key")).rejects.toThrow();
+   await expect(db.query("select public.register_privacy_preview($1,$2,'text',$3,1,$4)",[wsA,id,"a".repeat(64),"b".repeat(64)])).rejects.toThrow();
+   await expect(db.query("select public.review_privacy_preview($1,$2,$3,'approve',$4)",[wsA,p.record.id,p.record.masked_hash,"b".repeat(64)])).rejects.toThrow();
+   await expect(db.query("update privacy_previews set status='reviewed'")).rejects.toThrow();
+ });
+ it("denies cross-client and same-client different-actor receipts, plus viewer access",async()=>{
+   const p=await preview(bob,wsB);const a=await session(alice);
+   expect((await privacyRequest(req("GET",wsB),a,wsB)).status).toBe(404);
+   expect((await decide(alice,wsA,p,"approve")).status).toBe(404);
+   const q=await preview(manager,wsA);expect((await decide(alice,wsA,q,"approve")).status).toBe(404);
+   const v=await session(viewer);expect((await privacyRequest(req("GET",wsA),v,wsA)).status).toBe(404);
+   await asUser(alice);expect((await db.query("select * from privacy_previews where actor_id=$1",[manager])).rows).toEqual([]);
+ });
+ it("rejects a preview permanently",async()=>{const p=await preview(alice,wsA);expect((await decide(alice,wsA,p,"reject")).status).toBe(200);expect((await decide(alice,wsA,p,"approve")).status).toBe(409);expect((await decide(alice,wsA,p,"simulate")).status).toBe(409);});
+ it("fails closed when signing absent or mismatched, invalid source, cross-origin or unauthenticated",async()=>{
+   const command={operation:"preview",source:"csv",raw:rawCsv,knownNames:[]};
+   expect((await privacyRequest(req("POST",wsA,command),await session(alice,null),wsA)).status).toBe(503);
+   expect((await privacyRequest(req("POST",wsA,command),await session(alice,Buffer.alloc(32,1)),wsA)).status).toBe(503);
+   const s=await session(alice);expect((await privacyRequest(req("POST",wsA,{...command,source:"unknown"}),s,wsA)).status).toBe(400);
+   expect((await privacyRequest(req("POST",wsA,command,"https://evil.test"),s,wsA)).status).toBe(403);
+   expect((await privacyRequest(req("GET",wsA),{kind:"unauthenticated"},wsA)).status).toBe(401);
  });
 });

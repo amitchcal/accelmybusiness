@@ -63,3 +63,10 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 95 automated checks passed (16 new); strict TypeScript, production build and four HTTP smoke tests passed. US-2.1 GitHub Actions CI passed.
 - Local packet is not externally generated content. Durable external-review approval, provider adapters, hosted Auth/PostgREST and browser validation remain pending.
 - Next implementation: US-2.3 automated PII scrubber and reviewed pre-send preview.
+
+## US-2.3: Automated anonymization and PII scrubber (local implementation)
+- CSV, WhatsApp exports, transcripts, plain text and prepared skill prompts; bounded input, stable request-local C001 aliases, structured column masking and best-effort regex detection of contact, financial and government identifiers.
+- Workspace-scoped actor-bound, 30-minute exact-content review receipts; HMAC-authenticated registration and review RPCs, immutable metadata, human acknowledgment and replay-safe simulation. Raw input, name mappings and masked documents are not persisted by the app. No external inference enabled.
+- 110 automated checks passed (15 new), including header preservation, redaction, HMAC verification, altered content, access control and simulation audit. TypeScript, production build and three HTTP smoke checks passed. US-2.2 GitHub Actions CI passed.
+- Hosted secret provisioning, Auth/PostgREST and interactive browser checks, Tier 3 detection, actual provider dispatch gate and live transmission acceptance remain pending. Zero raw identifiers transmitted is simulation metadata, not proof of anonymization or legal compliance.
+- Next implementation: US-3.1 DEPTH research, competitor teardown and voice-of-customer miner.
