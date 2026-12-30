@@ -8,7 +8,7 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 | 1 Governance & Business Brain | Local implementation complete | US-1.1–1.3 and US-2.1–2.3; hosted acceptance pending. |
 | 2 Research, offers, funnels, pages | Local implementation complete | US-3.1–3.3 and US-4.1–4.3; hosted acceptance pending. |
 | 3 Paid acquisition | Local implementation complete | US-5.1–5.3; hosted and live platform acceptance pending. |
-| 4 SEO/GEO/content | In progress | US-6.1–6.3 local implementation; US-6.4 pending. |
+| 4 SEO/GEO/content | Local implementation complete | US-6.1–6.4; hosted and live platform acceptance pending. |
 | 5 CRM/automation/payments | Pending | US-7.1–7.4 |
 | 6 Analytics/reporting/QA | Pending | US-8.1–8.2 |
 
@@ -158,3 +158,11 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 251 automated tests passed (12 new), strict TypeScript, production build and four HTTP smoke checks passed. US-6.2 GitHub Actions CI passed. Chromium binary unavailable.
 - Tier 2/3 inference, nuanced brand/audience adaptation, semantic source/factual/CTA/hype validation, actual video ingest/sync/render/NLE project generation, central outbound approval/opt-in and scheduling integrations, hosted Auth/PostgREST and browser acceptance remain pending.
 - Next: US-6.4 Local SEO, Google Business Profile (GBP) & Review Workflow.
+
+## US-6.4: Local SEO, Google Business Profile and review workflow (local implementation)
+- Immutable public business profile versions, optimistic hash, seven-check internal completeness tracker, manual name/address/phone consistency across observed directories (match/mismatch/unknown), storefront or hidden-address service area, ≤750-character description, services, public Q&A, current IST month photo publication dates and supported Google review link.
+- Completed-job event produces a neutral opt-in-only review invitation or records a blocked reason; public review rating and predefined topic produce a polite under-80-word reply without raw reviewer text or personal details. No incentives, rating-based solicitation or invented outcomes.
+- Atomic immutable event and centralized exact-payload approval entry; idempotent event references, audited tenant-scoped access, owner-only approval/rejection/simulation, no generic approval bypass. No network, external send, reply publication or ranking claims.
+- 262 automated tests passed (11 new), strict TypeScript, production build and four HTTP smoke checks passed. US-6.3 GitHub Actions CI passed. Chromium executable still unavailable.
+- Actual Google APIs, directory and photo verification, review-link ownership, consent validation and revocation, event/CRM integration, Tier 3 inference, live send-time compliance/freshness checks, hosted Auth/PostgREST and interactive browser acceptance pending. Epic 6 locally implemented, not production accepted.
+- Next: US-7.1 Universal Webhook Receiver & Multi-Source Lead CRM.

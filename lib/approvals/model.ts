@@ -1,6 +1,6 @@
 export const ACTIONS=["email_broadcast","whatsapp_broadcast","publish_ad","change_budget","deploy_page"] as const;
-export type ActionType=typeof ACTIONS[number];
-export const ACTION_LABELS:Record<ActionType,string>={email_broadcast:"Email broadcast",whatsapp_broadcast:"WhatsApp broadcast",publish_ad:"Publish advertisement",change_budget:"Change ad budget",deploy_page:"Deploy landing page"};
+export type ActionType=typeof ACTIONS[number]|"gbp_review_reply"|"gbp_review_request";
+export const ACTION_LABELS:Record<ActionType,string>={email_broadcast:"Email broadcast",whatsapp_broadcast:"WhatsApp broadcast",publish_ad:"Publish advertisement",change_budget:"Change ad budget",deploy_page:"Deploy landing page",gbp_review_reply:"GBP review reply",gbp_review_request:"GBP review request"};
 export const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const hashPattern=/^[a-f0-9]{64}$/;
 export type Payload={targetRef:string;before:string|number;after:string|number};
@@ -14,7 +14,7 @@ const object=(x:unknown):Record<string,unknown>=>{if(!x||typeof x!=="object"||Ar
 const exact=(x:Record<string,unknown>,keys:string[])=>keys.length===Object.keys(x).length&&keys.every(k=>Object.hasOwn(x,k));
 export function parseSubmission(raw:unknown):Submission{
  const x=object(raw);
- if(!exact(x,["requestKey","requiresApproval","actionType","payload"])||typeof x.requestKey!=="string"||!uuid.test(x.requestKey)||x.requiresApproval!==true||typeof x.actionType!=="string"||!ACTIONS.includes(x.actionType as ActionType))throw new Error("Invalid approval request.");
+ if(!exact(x,["requestKey","requiresApproval","actionType","payload"])||typeof x.requestKey!=="string"||!uuid.test(x.requestKey)||x.requiresApproval!==true||typeof x.actionType!=="string"||!ACTIONS.includes(x.actionType as typeof ACTIONS[number]))throw new Error("Invalid approval request.");
  const payload=object(x.payload);
  if(!exact(payload,["targetRef","before","after"])||typeof payload.targetRef!=="string"||!/^[a-zA-Z0-9_:-]{1,80}$/.test(payload.targetRef))throw new Error("Use an opaque target reference, not contact details or URLs.");
  if(x.actionType==="change_budget"){

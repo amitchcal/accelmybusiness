@@ -1021,3 +1021,55 @@ describe("US-6.3 mother content, exact brand release and internal calendar",()=>
    const {p:fresh}=await valid("15");expect(fresh.result_json.voiceMode).toBe("conversational");expect(fresh.brand_id).not.toBe(old.brand_id);
  });
 });
+
+describe("US-6.4 local GBP review workflow",()=>{
+ const key=()=>crypto.randomUUID();
+ const profile={mode:"storefront",name:"Fictional Studio",address:"Demo Lane",phone:"+12025550100",description:"Appointment-based studio.",services:["Consultation"],qa:[{question:"Appointments?",answer:"Contact the studio."}],directories:[{directory:"Directory A",name:"fictional studio",address:"Demo Lane",phone:"+12025550100"}],photos:[],reviewLink:"https://g.page/r/demo-review/review",publicOnly:true};
+ const job={kind:"job",ref:"job-demo",rating:null,topic:"",optIn:true,consentRef:"consent-demo"};
+ const review={kind:"review",ref:"review-demo",rating:2,topic:"service",optIn:false,consentRef:""};
+ const save=async(x:unknown,expected:string|null=null,k=key(),w=wsA)=>(await db.query<{r:{outcome:string}|null}>("select public.save_gbp_profile($1,$2,$3,$4::jsonb) r",[w,k,expected,JSON.stringify(x)])).rows[0].r;
+ const log=async(x:unknown,h:string,k=key(),w=wsA)=>(await db.query<{r:{outcome:string}|null}>("select public.log_gbp_event($1,$2,$3,$4::jsonb) r",[w,k,h,JSON.stringify(x)])).rows[0].r;
+ const state=async(w=wsA)=>(await db.query<{r:import("../lib/gbp/model").State|null}>("select public.list_gbp($1) r",[w])).rows[0].r;
+ let h:string;
+ it("saves immutable manually observed profile and checks current-month photos and NAP",async()=>{
+  await asUser(alice);const date=(await db.query<{d:string}>("select ((now() at time zone 'Asia/Kolkata')::date)::text d")).rows[0].d;
+  const k=key(),x={...profile,photos:[date]};expect(await save(x,null,k)).toEqual({outcome:"ok"});expect(await save(x,null,k)).toEqual({outcome:"ok"});
+  const s=await state();expect(s?.profile?.score.completed).toBe(7);expect(s?.profile?.score.directories[0].status).toBe("match");h=s!.profile!.payload_hash;
+  await expect(db.query("update gbp_profiles set version=99")).rejects.toThrow();
+ });
+ it("rejects oversized description, hidden address, hostile review link and future photos",async()=>{
+  await asUser(alice);
+  for(const x of [{...profile,description:"x".repeat(751)},{...profile,mode:"service_area"},{...profile,reviewLink:"https://g.page.evil.test/r/demo/review"},{...profile,photos:["9999-01-01"]},{...profile,publicOnly:false},{...profile,description:"https://example.test"}])expect(await save(x,h)).toEqual({outcome:"invalid"});
+ });
+ it("tracks missing and inconsistent directory evidence, rejects stale updates",async()=>{
+  await asUser(alice);const x={...profile,directories:[{...profile.directories[0],phone:"+12025550101"},{...profile.directories[0],directory:"Unknown",phone:""}]};expect(await save(x,h)).toEqual({outcome:"ok"});expect(await save(profile,h)).toEqual({outcome:"conflict"});
+  const s=await state();expect(s?.profile?.score.directories.map(v=>v.status)).toEqual(["mismatch","unknown"]);expect(s?.profile?.score.checks.directoryConsistency).toBe(false);h=s!.profile!.payload_hash;
+ });
+ it("records no-consent job as blocked, rejects missing consent or malformed rating",async()=>{
+  await asUser(alice);expect(await log({...job,ref:"job-no-consent",optIn:false,consentRef:""},h)).toEqual({outcome:"ok"});
+  const e=(await state())!.events.find(v=>v.event_ref==="job-no-consent")!;expect(e.draft).toBeNull();expect(e.approval_id).toBeNull();
+  expect(await log({...job,consentRef:""},h)).toEqual({outcome:"invalid"});expect(await log({...review,rating:6},h)).toEqual({outcome:"invalid"});
+ });
+ it("queues exact neutral request and short review reply once; disallows generic queue bypass",async()=>{
+  await asUser(alice);const k=key();expect(await log(job,h,k)).toEqual({outcome:"ok"});expect(await log(job,h,k)).toEqual({outcome:"ok"});expect(await log(job,h)).toEqual({outcome:"ok"});expect(await log({...job,consentRef:"changed-ref"},h)).toEqual({outcome:"conflict"});
+  expect(await log(review,h)).toEqual({outcome:"ok"});const events=(await state())!.events;expect(events.filter(v=>v.event_ref===job.ref)).toHaveLength(1);
+  const j=events.find(v=>v.event_ref===job.ref)!;expect(j.draft).toContain(profile.reviewLink);expect(j.draft).toContain("honest");expect(j.approvalStatus).toBe("pending");
+  const r=events.find(v=>v.event_ref===review.ref)!;expect(r.draft!.split(/\s+/).length).toBeLessThan(80);expect(r.approvalStatus).toBe("pending");
+  await expect(db.query("select public.submit_workspace_approval($1,$2,true,'gbp_review_reply',$3::jsonb)",[wsA,key(),JSON.stringify({targetRef:"fake",before:"",after:"fake"})])).rejects.toThrow();
+ });
+ it("enforces owner-only approval, exact hash and simulated execution",async()=>{
+  await asUser(alice);const events=(await state())!.events;
+  const r=events.find(v=>v.event_ref===review.ref)!;const q=(await db.query<{payload_hash:string;payload_json:{after:string}}>("select payload_hash,payload_json from approval_queue where id=$1",[r.approval_id])).rows[0];
+  expect(q.payload_json.after).toBe(r.draft);
+  const decide=async(op:string,hash=q.payload_hash)=>(await db.query<{r:MutationResult|null}>("select public.decide_workspace_approval($1,$2,$3,$4) r",[wsA,r.approval_id,op,hash])).rows[0].r;
+  for(const user of ["30000000-0000-0000-0000-000000000004","30000000-0000-0000-0000-000000000005",bob]){await asUser(user);expect(await decide("approve")).toBeNull();}
+  await asUser(alice);expect(await decide("approve","f".repeat(64))).toEqual({outcome:"conflict"});expect(await decide("approve")).toMatchObject({outcome:"ok",entry:{status:"approved"}});
+  await asUser("30000000-0000-0000-0000-000000000005");expect(await decide("simulate")).toBeNull();
+  await asUser(alice);expect(await decide("simulate")).toMatchObject({outcome:"ok",entry:{status:"simulated"}});expect(await decide("simulate")).toEqual({outcome:"conflict"});
+ });
+ it("blocks cross-tenant and viewer access, direct writes, and stale event profile",async()=>{
+  await asUser(bob);expect(await state()).toBeNull();expect(await log({...job,ref:"intrusion"},h)).toBeNull();expect((await db.query("select * from gbp_events")).rows).toEqual([]);
+  await asUser(viewer);expect(await state()).toBeNull();expect(await save(profile,h)).toBeNull();
+  await asUser(alice);expect(await log({...job,ref:"stale-job"},"f".repeat(64))).toEqual({outcome:"conflict"});await expect(db.query("delete from gbp_events")).rejects.toThrow();
+ });
+});
