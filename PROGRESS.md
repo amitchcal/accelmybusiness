@@ -9,7 +9,7 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 | 2 Research, offers, funnels, pages | Local implementation complete | US-3.1–3.3 and US-4.1–4.3; hosted acceptance pending. |
 | 3 Paid acquisition | Local implementation complete | US-5.1–5.3; hosted and live platform acceptance pending. |
 | 4 SEO/GEO/content | Local implementation complete | US-6.1–6.4; hosted and live platform acceptance pending. |
-| 5 CRM/automation/payments | In progress | US-7.1 local implementation; US-7.2–7.4 pending. |
+| 5 CRM/automation/payments | In progress | US-7.1–7.2 local implementation; US-7.3–7.4 pending. |
 | 6 Analytics/reporting/QA | Pending | US-8.1–8.2 |
 
 ## Phase 0 verification
@@ -174,3 +174,11 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 274 automated checks passed (12 new), strict TypeScript, production build and five HTTP smoke checks passed. US-6.4 GitHub Actions CI passed. Chromium executable unavailable.
 - Actual provider signature adapters/n8n, abuse and rate limits, secure deployment/log redaction, privacy retention/deletion and consent verification, hosted Auth/PostgREST, production concurrency, manual identity resolution, sales roster, Tier 3 inference and live alert delivery within 60 seconds pending. Default disabled; no live data/connection.
 - Next: US-7.2 Compliant 7-Touch Omnichannel Follow-Up Drip & AI Front Desk.
+
+## US-7.2: Seven-touch omnichannel follow-up and front desk (local implementation)
+- Exactly seven immutable, spaced touch drafts across WhatsApp/email/SMS; categorized template and approval evidence refs, STOP and email unsubscribe placeholder, email-authentication evidence and DLT PE/header/content fields. Owner-only exact hash review in dedicated template review workflow, no provider status/DNS/consent verification or legal compliance certification.
+- Explicit three-channel operator-attested consent; single managed sequence per lead, no enrollment after unsubscribed, closed/paid, human flag or prior exit. Transactional due-step simulation with exact approval and current lead exit recheck, one log per touch, no catch-up burst or network delivery.
+- Normalized sandbox WhatsApp and Razorpay exit receiver using CRM secret/source allowlist (HTTP disabled default), manual sandbox SMS/email events. Idempotent reply/STOP/payment/anger/refund, immediate local halt and all-channel STOP suppression, sticky [HUMAN] handoff assignment/acknowledgement. Payment event does not mark payment paid. WhatsApp sandbox receipt service-window indicator expires at 24 hours; no freeform sender.
+- 288 automated checks passed (14 new), strict TypeScript, production build and five HTTP route smoke checks passed. US-7.1 GitHub Actions CI passed. Chromium executable unavailable.
+- Actual provider signature adapters, SMS/email event integration, background dispatch, approved templates/consent freshness, unsubscribe handling, DNS/DLT verification, real AI classification, external human notification, payment reconciliation, hosted Auth/PostgREST, interactive browser and production acceptance remain pending. No live messages/payment operations.
+- Next: US-7.3 Razorpay Order-to-Pay-to-CAPI Pipeline.

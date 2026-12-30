@@ -1135,3 +1135,82 @@ describe("US-7.1 webhook CRM and internal alerts",()=>{
   await asUser(alice);expect(await configure(wsA,null,[])).toEqual({outcome:"ok"});await asUser(bob,"anon");expect(await ingest(sample,secret2)).toEqual({outcome:"unauthorized"});
  });
 });
+
+describe("US-7.2 sandbox omnichannel drip and front desk",()=>{
+ const key=()=>crypto.randomUUID(),secret="ef".repeat(32);
+ const plan={name:"Fictional follow-up",emailAuthRef:"sandbox-auth-evidence",authorized:true,steps:[0,24,48,72,120,168,240].map((offsetHours,i)=>{const channel=["whatsapp","email","sms"][i%3];return {offsetHours,channel,category:"marketing",body:channel==="email"?"Review our information. Unsubscribe: {{unsubscribe_url}}":"Review our information. Reply STOP to opt out.",templateRef:"demo-template-"+i,evidenceRef:"demo-evidence-"+i,entityId:channel==="sms"?"123456":"",header:channel==="sms"?"DEMO":"",contentId:channel==="sms"?"654321":""};})};
+ const consent={whatsapp:"consent-wa-demo",email:"consent-email-demo",sms:"consent-sms-demo"};
+ const state=async(w=wsA)=>(await db.query<{r:import("../lib/drip/model").State|null}>("select public.list_drip($1) r",[w])).rows[0].r;
+ const create=async(x:unknown,k=key(),w=wsA)=>(await db.query<{r:{outcome:string}|null}>("select public.create_drip_template($1,$2,$3::jsonb) r",[w,k,JSON.stringify(x)])).rows[0].r;
+ let t:string,h:string;
+ const review=async(hash=h,decision="approve",checked=true)=>(await db.query<{r:{outcome:string}|null}>("select public.review_drip_template($1,$2,$3,$4,$5) r",[wsA,t,hash,decision,checked])).rows[0].r;
+ const newLead=async(n:number)=>{
+  await sql("reset role");const l=key();await db.query("insert into public.leads(id,agency_id,workspace_id,phone,email,crm_assignee) values($1,$2,$3,$4,$5,$6)",[l,agencyA,wsA,"+919000001"+String(n).padStart(3,"0"),"drip-demo-"+n+"@example.test",alice]);await asUser(alice);return l;
+ };
+ const enroll=async(l:string,c:unknown=consent)=>(await db.query<{r:{outcome:string}|null}>("select public.enroll_drip($1,$2,$3,$4,$5::jsonb) r",[wsA,l,t,h,JSON.stringify(c)])).rows[0].r;
+ const simulate=async(d:string,n:number)=>(await db.query<{r:{outcome:string}|null}>("select public.simulate_drip_touch($1,$2,$3) r",[wsA,d,n])).rows[0].r;
+ const exit=async(l:string,ref:string,kind:string,ch:string)=>(await db.query<{r:{outcome:string}|null}>("select public.record_drip_exit($1,$2,$3,$4,$5) r",[wsA,l,ref,kind,ch])).rows[0].r;
+ const sequence=async(l:string)=>(await state())!.sequences.find(s=>s.lead_id===l)!;
+ it("requires seven spaced touches with all channels, template/evidence IDs, DLT fields and opt-out instructions",async()=>{
+  await asUser(alice);
+  for(const x of [{...plan,authorized:false},{...plan,emailAuthRef:""},{...plan,steps:plan.steps.slice(0,6)},{...plan,steps:plan.steps.map((s,i)=>i===1?{...s,offsetHours:1}:s)},{...plan,steps:plan.steps.map((s,i)=>i===2?{...s,contentId:""}:s)},{...plan,steps:plan.steps.map((s,i)=>i===0?{...s,body:"No opt out"}:s)},{...plan,steps:plan.steps.map((s,i)=>i===1?{...s,body:"No unsubscribe"}:s)}])expect(await create(x)).toEqual({outcome:"invalid"});
+  const k=key();expect(await create(plan,k)).toEqual({outcome:"ok"});expect(await create(plan,k)).toEqual({outcome:"ok"});expect(await create({...plan,name:"Changed"},k)).toEqual({outcome:"conflict"});
+  const saved=(await state())!.templates.find(v=>v.input_json.name===plan.name)!;t=saved.id;h=saved.payload_hash;expect(saved.status).toBe("pending");
+ });
+ it("requires owner approval of exact hash and explicit attestation before enrollment",async()=>{
+  const l=await newLead(1);expect(await enroll(l)).toEqual({outcome:"blocked"});await asUser("30000000-0000-0000-0000-000000000004");expect(await review()).toBeNull();await asUser(alice);expect(await review("f".repeat(64))).toEqual({outcome:"conflict"});expect(await review(h,"approve",false)).toEqual({outcome:"invalid"});expect(await review()).toEqual({outcome:"ok"});expect(await review()).toEqual({outcome:"conflict"});
+  expect(await enroll(l,{...consent,sms:""})).toEqual({outcome:"invalid"});expect(await enroll(l)).toEqual({outcome:"ok"});expect(await enroll(l)).toEqual({outcome:"blocked"});await expect(db.query("update drip_templates set input_json='{}'")).rejects.toThrow();
+ });
+ it("simulates one due touch, prevents duplicate, checks future schedule, reply halts immediately",async()=>{
+  await asUser(alice);const l=(await state())!.leads.find(l=>l.email==="drip-demo-1@example.test")!.id,d=await sequence(l);
+  expect(await simulate(d.id,0)).toEqual({outcome:"ok"});expect(await simulate(d.id,0)).toEqual({outcome:"conflict"});expect(await simulate(d.id,1)).toEqual({outcome:"not_due"});
+  expect(await exit(l,"reply-demo","reply","whatsapp")).toEqual({outcome:"ok"});expect(await exit(l,"reply-demo","reply","whatsapp")).toEqual({outcome:"duplicate"});expect(await exit(l,"reply-demo","stop","whatsapp")).toEqual({outcome:"conflict"});
+  expect(await simulate(d.id,1)).toEqual({outcome:"blocked"});const s=await state();expect((await sequence(l))).toMatchObject({status:"halted",exit_reason:"reply",next_due_at:null,touch_count:1});expect(s!.leads.find(v=>v.id===l)?.service_window_open).toBe(true);expect(s!.messages.filter(v=>v.drip_id===d.id)).toHaveLength(1);
+ });
+ it("SMS STOP suppresses all channels and blocks future enrollment and touches",async()=>{
+  const l=await newLead(2);expect(await enroll(l)).toEqual({outcome:"ok"});const d=await sequence(l);
+  expect(await exit(l,"stop-demo","stop","sms")).toEqual({outcome:"ok"});expect(await simulate(d.id,0)).toEqual({outcome:"blocked"});
+  expect((await db.query("select opted_in_whatsapp,opted_in_email,opted_in_sms,unsubscribed_at is not null as stopped from leads where id=$1",[l])).rows[0]).toEqual({opted_in_whatsapp:false,opted_in_email:false,opted_in_sms:false,stopped:true});
+  expect(await enroll(l)).toEqual({outcome:"blocked"});
+ });
+ it("normalized authorized adapter stops for payment without creating a payment or changing stage",async()=>{
+  const l=await newLead(3);expect(await enroll(l)).toEqual({outcome:"ok"});const d=await sequence(l);
+  const h=(await db.query<{h:string}>("select encode(sha256(convert_to($1,'UTF8')),'hex') h",[secret])).rows[0].h;
+  await db.query("select public.configure_crm($1,$2,array['razorpay','whatsapp'])",[wsA,h]);await asUser(bob,"anon");
+  const event={source:"razorpay",eventId:"payment-demo",leadId:l,kind:"payment"};
+  const hook=async(s:string,x:unknown=event,w=wsA)=>(await db.query<{r:{outcome:string}}>("select public.ingest_drip_exit($1,$2,$3::jsonb) r",[w,s,JSON.stringify(x)])).rows[0].r;
+  expect(await hook("00".repeat(32))).toEqual({outcome:"unauthorized"});expect(await hook(secret,event,wsB)).toEqual({outcome:"unauthorized"});expect(await hook(secret,{...event,kind:"reply"})).toEqual({outcome:"invalid"});expect(await hook(secret)).toEqual({outcome:"ok"});expect(await hook(secret)).toEqual({outcome:"duplicate"});
+  await asUser(alice);expect(await simulate(d.id,0)).toEqual({outcome:"blocked"});expect((await sequence(l)).exit_reason).toBe("payment");expect((await db.query("select stage from leads where id=$1",[l])).rows[0]).toEqual({stage:"new"});expect((await db.query("select id from payments where lead_id=$1",[l])).rows).toEqual([]);
+ });
+ it("anger/refund routes human handoff and only assignee/owner may acknowledge",async()=>{
+  const l=await newLead(4);expect(await enroll(l)).toEqual({outcome:"ok"});expect(await exit(l,"anger-demo","anger","whatsapp")).toEqual({outcome:"ok"});const s=await state(),e=s!.exits.find(v=>v.event_ref==="anger-demo")!;
+  expect(e.assigned_to).toBe(alice);expect(s!.leads.find(v=>v.id===l)?.crm_needs_human).toBe(true);
+  const ack=async()=>(await db.query<{r:unknown}>("select public.ack_drip_handoff($1,$2) r",[wsA,e.id])).rows[0].r;
+  await asUser("30000000-0000-0000-0000-000000000004");expect(await ack()).toBeNull();await asUser(alice);expect(await ack()).toEqual({outcome:"ok"});expect((await state())!.exits.find(v=>v.id===e.id)?.handoff_ack_at).not.toBeNull();
+  expect(await simulate((await sequence(l)).id,0)).toEqual({outcome:"blocked"});
+ });
+ it("checks consent and paid status before a due touch even if no exit event was received",async()=>{
+  const l=await newLead(5);expect(await enroll(l)).toEqual({outcome:"ok"});const d=await sequence(l);
+  await sql("reset role");await db.query("update leads set opted_in_email=false where id=$1",[l]);await asUser(alice);
+  expect(await simulate(d.id,0)).toEqual({outcome:"blocked"});expect((await sequence(l)).exit_reason).toBe("consent_revoked");
+  const l2=await newLead(6);expect(await enroll(l2)).toEqual({outcome:"ok"});const d2=await sequence(l2);
+  await sql("reset role");await db.query("insert into payments(agency_id,workspace_id,lead_id,razorpay_order_id,amount_paise,gst_amount_paise,status) values($1,$2,$3,'demo-paid-drip',10000,0,'paid')",[agencyA,wsA,l2]);await asUser(alice);expect(await simulate(d2.id,0)).toEqual({outcome:"blocked"});expect((await sequence(l2)).exit_reason).toBe("closed_or_paid");
+ });
+ it("all seven simulated touches complete exactly once and no catch-up burst",async()=>{
+  const l=await newLead(7);expect(await enroll(l)).toEqual({outcome:"ok"});const d=await sequence(l);
+  for(let i=0;i<7;i++){if(i>0){expect(await simulate(d.id,i)).toEqual({outcome:"not_due"});await sql("reset role");await db.query("update drip_sequences set next_due_at=now()-interval '1 minute' where id=$1",[d.id]);await asUser(alice);}expect(await simulate(d.id,i)).toEqual({outcome:"ok"});}
+  expect((await sequence(l))).toMatchObject({status:"completed",touch_count:7,next_due_at:null});expect(await simulate(d.id,6)).toEqual({outcome:"blocked"});expect((await state())!.messages.filter(v=>v.drip_id===d.id)).toHaveLength(7);
+ });
+ it("normalized WhatsApp refund exit and strict 24-hour sandbox service-window expiry",async()=>{
+  const l=await newLead(8);expect(await enroll(l)).toEqual({outcome:"ok"});const d=await sequence(l);
+  await asUser(bob,"anon");expect((await db.query<{r:{outcome:string}}>("select public.ingest_drip_exit($1,$2,$3::jsonb) r",[wsA,secret,JSON.stringify({source:"whatsapp",eventId:"refund-wa-demo",leadId:l,kind:"refund"})])).rows[0].r).toEqual({outcome:"ok"});
+  await asUser(alice);expect((await sequence(l)).exit_reason).toBe("refund");expect(await simulate(d.id,0)).toEqual({outcome:"blocked"});expect((await state())!.leads.find(v=>v.id===l)?.service_window_open).toBe(true);
+  await sql("reset role");await db.query("update leads set drip_last_whatsapp_reply=now()-interval '24 hours' where id=$1",[l]);await asUser(alice);expect((await state())!.leads.find(v=>v.id===l)?.service_window_open).toBe(false);
+ });
+ it("cross-tenant and viewer cannot list or mutate drip, anonymous config inaccessible",async()=>{
+  await asUser(alice);const l=(await state())!.leads.find(l=>l.email==="drip-demo-1@example.test")!.id,d=await sequence(l);
+  await asUser(bob);expect(await state()).toBeNull();expect(await simulate(d.id,1)).toBeNull();expect(await exit(l,"intrusion","stop","sms")).toBeNull();expect((await db.query("select * from drip_exit_events")).rows).toEqual([]);
+  await asUser(viewer);expect(await state()).toBeNull();await expect(db.query("update drip_sequences set status='active'")).rejects.toThrow();
+  await asUser(alice);await db.query("select public.configure_crm($1,null,array[]::text[])",[wsA]);
+ });
+});
