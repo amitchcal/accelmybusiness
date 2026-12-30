@@ -42,3 +42,7 @@ Node 24 recommended. Run `npm ci`, `npm run check`, then `npm run dev`. The init
 - Preserve the recovered document and maintain PROGRESS.md and CLAUDE.md.
 - All 25 stories remain pending until their complete acceptance criteria pass.
 - Do not connect live accounts, send messages, publish advertisements or change budgets without the owner's required approval.
+
+## Staging and release
+
+See [consolidated deployment and acceptance plan](docs/DEPLOYMENT_ACCEPTANCE.md) for all 25 local story implementations, owner configuration, engineering gaps, and staging/production gates. No live integrations are active.

@@ -9,8 +9,8 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 | 2 Research, offers, funnels, pages | Local implementation complete | US-3.1–3.3 and US-4.1–4.3; hosted acceptance pending. |
 | 3 Paid acquisition | Local implementation complete | US-5.1–5.3; hosted and live platform acceptance pending. |
 | 4 SEO/GEO/content | Local implementation complete | US-6.1–6.4; hosted and live platform acceptance pending. |
-| 5 CRM/automation/payments | In progress | US-7.1–7.3 local implementation; US-7.4 pending. |
-| 6 Analytics/reporting/QA | Pending | US-8.1–8.2 |
+| 5 CRM/automation/payments | Local sandbox implementation complete | US-7.1–7.4; hosted and live integration acceptance pending. |
+| 6 Analytics/reporting/QA | Local implementation complete; staging gate pending | US-8.1–8.2; consolidated 15-point acceptance checklist. |
 
 ## Phase 0 verification
 - 23/23 Vitest checks passed, including actual PostgreSQL RLS with PGlite and mocked Supabase authentication.
@@ -190,3 +190,11 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 301 automated checks passed (13 new), strict TypeScript, production build and five HTTP smoke checks passed. US-7.2 GitHub Actions CI passed. Chromium unavailable.
 - Actual Razorpay Test Mode order/checkout/capture, signature/rotation and hosted concurrency, tax validation, settlement/refunds, receipt and conversion delivery workers, hosted Auth/PostgREST, interactive browser, production security and release approval remain pending.
 - Next: US-7.4 n8n Workflow & MCP Orchestration Bridge.
+
+
+## US-7.4, US-8.1 and US-8.2: Automation bridge, citation visibility, business reports
+- Four inactive n8n workflow JSON drafts, tenant-scoped local execution/error history, normalized default-disabled bearer-token sandbox error callback with private hash and idempotent event ref, IST Telegram/WhatsApp alert drafts; private owner-only AES-256-GCM connection envelope. No remote trigger, credential retrieval, or automatic delivery. Read-only same-origin authenticated JSON-RPC aggregate tool, not full remote MCP transport.
+- One immutable 20–30 buyer-prompt set per workspace, 1–5 tracked competitors, four platform/month observation records, prompt-level explicit brands and target citation, sanitized third-party source URLs and categories, identical retry and conflict detection. Weighted observed-only monthly rates, coverage, line chart and source counts; no actual AI calls or fabricated measurements.
+- Immutable daily/monthly SQL-calculated sandbox report snapshots, IST bounds, current hot/due/pending counts, test revenue separated, stored ad/SEO observations, optional operator-supplied GST and GA4 sessions, three action lines and explicit missing data. Browser-print two-page monthly draft layout and JSON export; no automatic cron execution, live revenue or delivery, and no AI narrative inference.
+- All four new public tables have RLS and read-only user grants; tenant-scoped composite foreign keys; private credential and callback-key tables inaccessible to users; mutations through role-qualified RPCs with audit. 314 local automated checks passed (13 new), strict TypeScript and production build passed. Six HTTP smoke checks behaved as expected (three pages 200, three unconfigured/disabled APIs 503). Chromium binary unavailable; browser acceptance remains untested. US-7.3 GitHub Actions CI passed.
+- **25/25 recovered stories represented by local implementations or rehearsals. Not 25/25 production acceptance.** Production remains NO-GO. Owner-only setup, remaining engineering, staged integration tests and 15 proposed dynamic QA checkpoints are consolidated in [docs/DEPLOYMENT_ACCEPTANCE.md](docs/DEPLOYMENT_ACCEPTANCE.md).
