@@ -9,7 +9,7 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 | 2 Research, offers, funnels, pages | Local implementation complete | US-3.1–3.3 and US-4.1–4.3; hosted acceptance pending. |
 | 3 Paid acquisition | Local implementation complete | US-5.1–5.3; hosted and live platform acceptance pending. |
 | 4 SEO/GEO/content | Local implementation complete | US-6.1–6.4; hosted and live platform acceptance pending. |
-| 5 CRM/automation/payments | In progress | US-7.1–7.2 local implementation; US-7.3–7.4 pending. |
+| 5 CRM/automation/payments | In progress | US-7.1–7.3 local implementation; US-7.4 pending. |
 | 6 Analytics/reporting/QA | Pending | US-8.1–8.2 |
 
 ## Phase 0 verification
@@ -182,3 +182,11 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 288 automated checks passed (14 new), strict TypeScript, production build and five HTTP route smoke checks passed. US-7.1 GitHub Actions CI passed. Chromium executable unavailable.
 - Actual provider signature adapters, SMS/email event integration, background dispatch, approved templates/consent freshness, unsubscribe handling, DNS/DLT verification, real AI classification, external human notification, payment reconciliation, hosted Auth/PostgREST, interactive browser and production acceptance remain pending. No live messages/payment operations.
 - Next: US-7.3 Razorpay Order-to-Pay-to-CAPI Pipeline.
+
+## US-7.3: Razorpay order-to-pay-to-CAPI (local test implementation)
+- Owner-attested registration of existing TEST or synthetic order-backed checkout/payment-link reference, fictional CRM lead and exact amount in paise. Default-disabled raw-body HMAC-SHA256 receiver with independent database verification, private per-workspace test account/secret, bounded payload, account/order/captured status/currency/amount checks and replay/duplicate protection. No live mode.
+- Atomic verified test capture marks payment paid/CRM Won, halts managed drip via shared exit, writes immutable event and one invoice/receipt draft plus consent-gated SHA-256 normalized Purchase payload with stable event ID and existing format-checked fbp/fbc only. GST arithmetic from supplied illustrative rate, state codes, half-up paise and exact component totals, not a tax invoice or legal determination. Test payments explicitly separated from legacy.
+- Owner-only exact artifact hash rehearsal and consent/opt-out recheck. No actual checkout/order/link creation, tax invoice issuance, receipt delivery or Meta CAPI transmission; capi_sent_at remains null. Source URL/browser UA, pixel/test event code and consent verification pending.
+- 301 automated checks passed (13 new), strict TypeScript, production build and five HTTP smoke checks passed. US-7.2 GitHub Actions CI passed. Chromium unavailable.
+- Actual Razorpay Test Mode order/checkout/capture, signature/rotation and hosted concurrency, tax validation, settlement/refunds, receipt and conversion delivery workers, hosted Auth/PostgREST, interactive browser, production security and release approval remain pending.
+- Next: US-7.4 n8n Workflow & MCP Orchestration Bridge.

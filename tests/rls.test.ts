@@ -1214,3 +1214,73 @@ describe("US-7.2 sandbox omnichannel drip and front desk",()=>{
   await asUser(alice);await db.query("select public.configure_crm($1,null,array[]::text[])",[wsA]);
  });
 });
+
+describe("US-7.3 signed test payment reconciliation",()=>{
+ const key=()=>crypto.randomUUID(),secret="fictional-test-webhook-secret-1234567890",account="acc_fictional";
+ const cfg={orderRef:"order_demoPay01",netPaise:10001,gstBps:1800,supplierState:"19",supplyState:"19",description:"Fictional service",sellerLabel:"Demo supplier",analyticsConsentRef:"analytics-demo",testAttested:true,checkoutKind:"checkout"};
+ let leadId:string,orderId:string,stamp:number;
+ const state=async(w=wsA)=>(await db.query<{r:import("../lib/payments/model").State|null}>("select public.list_test_payments($1) r",[w])).rows[0].r;
+ const register=async(l:string,x:unknown,k=key(),w=wsA)=>(await db.query<{r:{outcome:string}|null}>("select public.register_test_order($1,$2,$3,$4::jsonb) r",[w,l,k,JSON.stringify(x)])).rows[0].r;
+ const newLead=async(n:number)=>{
+  await sql("reset role");const l=key();await db.query("insert into public.leads(id,agency_id,workspace_id,phone,email,fbp,fbc,crm_assignee) values($1,$2,$3,$4,$5,'fb.1.1234567890000.12345','fb.1.1234567890000.demoClick',$6)",[l,agencyA,wsA,"+919000002"+String(n).padStart(3,"0"),"pay-demo-"+n+"@example.test",alice]);await asUser(alice);return l;
+ };
+ const payload=(order="order_demoPay01",payment="pay_demoCapture01",amount=11801,extra:Record<string,unknown>={})=>JSON.stringify({account_id:account,event:"payment.captured",created_at:stamp,payload:{payment:{entity:{entity:"payment",id:payment,order_id:order,amount,currency:"INR",status:"captured",captured:true,...extra}}}});
+ const ingest=async(raw:string,ref:string,sec=secret,w=wsA)=>{const {createHmac}=await import("node:crypto");const sig=createHmac("sha256",sec).update(raw).digest("hex");return (await db.query<{r:{outcome:string}}>("select public.reconcile_test_capture($1,$2,$3,$4) r",[w,raw,sig,ref])).rows[0].r;};
+ it("starts disabled without private TEST key, owner-only order registration with exact paise",async()=>{
+  stamp=(await db.query<{n:number}>("select floor(extract(epoch from now()))::bigint n")).rows[0].n;stamp=Number(stamp);
+  await asUser(bob,"anon");expect(await ingest(payload(),"no-key")).toEqual({outcome:"unauthorized"});
+  leadId=await newLead(1);
+  await asUser("30000000-0000-0000-0000-000000000004");expect(await register(leadId,cfg)).toBeNull();
+  await asUser(alice);for(const x of [{...cfg,testAttested:false},{...cfg,netPaise:1.5},{...cfg,gstBps:111},{...cfg,orderRef:"live-foo"},{...cfg,supplyState:"XX"}])expect(await register(leadId,x)).toEqual({outcome:"invalid"});
+  const k=key();expect(await register(leadId,cfg,k)).toEqual({outcome:"ok"});expect(await register(leadId,cfg,k)).toEqual({outcome:"ok"});expect(await register(leadId,{...cfg,description:"Changed"},k)).toEqual({outcome:"conflict"});
+  const o=(await state())!.orders.find(o=>o.razorpay_order_id===cfg.orderRef)!;orderId=o.id;expect(o).toMatchObject({amount_paise:11801,gst_amount_paise:1800,status:"pending",payment_mode:"test",artifact:null});await expect(db.query("select * from private.payment_test_keys")).rejects.toThrow();
+  await sql("reset role");await db.query("insert into private.payment_test_keys(agency_id,workspace_id,account_id,secret) values($1,$2,$3,convert_to($4,'UTF8'))",[agencyA,wsA,account,secret]);
+ });
+ it("rejects wrong signature, wrong tenant/account, unsigned changes, amount or currency mismatch and unknown orders",async()=>{
+  await asUser(bob,"anon");expect(await ingest(payload(),"wrong-key","invalid-secret")).toEqual({outcome:"unauthorized"});expect(await ingest(payload(),"wrong-tenant",secret,wsB)).toEqual({outcome:"unauthorized"});
+  expect(await ingest(payload().replace(account,"acc_other"),"wrong-account")).toEqual({outcome:"unauthorized"});
+  expect(await ingest(payload("order_demoPay01","pay_demoCapture01",11800),"wrong-amount")).toEqual({outcome:"conflict"});
+  expect(await ingest(payload("order_demoPay01","pay_demoCapture01",11801,{currency:"USD"}),"wrong-currency")).toEqual({outcome:"invalid"});
+  expect(await ingest(payload("order_unknown1"),"unknown-order")).toEqual({outcome:"conflict"});
+  expect(await ingest(payload().replace("payment.captured","payment.authorized"),"ignored-event")).toEqual({outcome:"ignored"});
+  await asUser(alice);expect((await state())!.orders.find(o=>o.id===orderId)?.status).toBe("pending");
+ });
+ it("verified captured event atomically marks CRM won, generates exact drafts and stops drip",async()=>{
+  // Use previously approved sandbox template, enroll the test lead before capture.
+  const t=(await db.query<{id:string;payload_hash:string}>("select id,payload_hash from drip_templates where workspace_id=$1 and status='approved' limit 1",[wsA])).rows[0];
+  expect((await db.query<{r:{outcome:string}}>("select public.enroll_drip($1,$2,$3,$4,$5::jsonb) r",[wsA,leadId,t.id,t.payload_hash,JSON.stringify({whatsapp:"wa-pay",email:"email-pay",sms:"sms-pay"})])).rows[0].r).toEqual({outcome:"ok"});
+  await asUser(bob,"anon");expect(await ingest(payload(),"capture-1")).toEqual({outcome:"ok"});
+  await asUser(alice);const o=(await state())!.orders.find(o=>o.id===orderId)!,a=o.artifact!;
+  expect(o).toMatchObject({status:"paid",razorpay_payment_id:"pay_demoCapture01",capi_sent_at:null});
+  expect(a.invoice_draft).toMatchObject({netPaise:10001,gstPaise:1800,cgstPaise:900,sgstPaise:900,igstPaise:0,totalPaise:11801});
+  const {createHash}=await import("node:crypto"),sha=(s:string)=>createHash("sha256").update(s).digest("hex");
+  expect(a.capi_payload).toMatchObject({event_name:"Purchase",event_id:o.capi_event_id,user_data:{em:[sha("pay-demo-1@example.test")],ph:[sha("919000002001")],fbp:"fb.1.1234567890000.12345",fbc:"fb.1.1234567890000.demoClick"},custom_data:{currency:"INR",value:118.01}});
+  expect(JSON.stringify(a.capi_payload)).not.toContain("pay-demo-1@example.test");
+  expect((await db.query("select stage,drip_status from leads where id=$1",[leadId])).rows[0]).toEqual({stage:"won",drip_status:"halted"});
+  expect((await db.query("select status,exit_reason from drip_sequences where lead_id=$1",[leadId])).rows[0]).toEqual({status:"halted",exit_reason:"payment"});
+ });
+ it("deduplicates same event and repeated capture under new event header; conflicts cannot mutate paid order",async()=>{
+  await asUser(bob,"anon");expect(await ingest(payload(),"capture-1")).toEqual({outcome:"duplicate"});expect(await ingest(payload(),"capture-2")).toEqual({outcome:"duplicate"});expect(await ingest(payload().replace("11801","11802"),"capture-1")).toEqual({outcome:"conflict"});expect(await ingest(payload("order_demoPay01","pay_demoCapture99"),"capture-3")).toEqual({outcome:"conflict"});
+  await asUser(alice);expect((await db.query("select id from payment_artifacts where payment_id=$1",[orderId])).rows).toHaveLength(1);
+ });
+ it("owner-only exact hash rehearsal and no CAPI sent timestamp",async()=>{
+  await asUser(alice);const a=(await state())!.orders.find(o=>o.id===orderId)!.artifact!;
+  const rehearse=async(h=a.payload_hash,checked=true)=>(await db.query<{r:{outcome:string}|null}>("select public.rehearse_test_payment($1,$2,$3,$4) r",[wsA,orderId,h,checked])).rows[0].r;
+  await asUser("30000000-0000-0000-0000-000000000005");expect(await rehearse()).toBeNull();await asUser(alice);expect(await rehearse("f".repeat(64))).toEqual({outcome:"conflict"});expect(await rehearse(a.payload_hash,false)).toEqual({outcome:"invalid"});expect(await rehearse()).toEqual({outcome:"ok"});expect(await rehearse()).toEqual({outcome:"conflict"});expect((await state())!.orders.find(o=>o.id===orderId)).toMatchObject({capi_sent_at:null,artifact:{rehearsal_state:"simulated"}});
+ });
+ it("inter-state draft tax and missing analytics consent produce no hashed purchase payload",async()=>{
+  const l=await newLead(2);expect(await register(l,{...cfg,orderRef:"order_demoPay02",supplyState:"27",analyticsConsentRef:""})).toEqual({outcome:"ok"});
+  await asUser(bob,"anon");expect(await ingest(payload("order_demoPay02","pay_demoCapture02"),"capture-no-consent")).toEqual({outcome:"ok"});
+  await asUser(alice);const o=(await state())!.orders.find(o=>o.razorpay_order_id==="order_demoPay02")!;expect(o.artifact?.invoice_draft).toMatchObject({cgstPaise:0,sgstPaise:0,igstPaise:1800});expect(o.artifact?.capi_payload).toBeNull();expect(o.artifact?.capi_blocked_reason).toContain("consent");
+ });
+ it("same payment ID cannot settle another order and opt-out blocks analytics rehearsal",async()=>{
+  const l=await newLead(3);expect(await register(l,{...cfg,orderRef:"order_demoPay03"})).toEqual({outcome:"ok"});
+  await asUser(bob,"anon");expect(await ingest(payload("order_demoPay03","pay_demoCapture01"),"capture-reuse")).toEqual({outcome:"conflict"});expect(await ingest(payload("order_demoPay03","pay_demoCapture03"),"capture-unique")).toEqual({outcome:"ok"});
+  await asUser(alice);const o=(await state())!.orders.find(o=>o.razorpay_order_id==="order_demoPay03")!;
+  await db.query("select public.record_drip_exit($1,$2,'pay-stop-demo','stop','sms')",[wsA,l]);expect((await db.query<{r:{outcome:string}}>("select public.rehearse_test_payment($1,$2,$3,true) r",[wsA,o.id,o.artifact!.payload_hash])).rows[0].r).toEqual({outcome:"blocked"});
+ });
+ it("tenant isolation and direct write denial",async()=>{
+  await asUser(bob);expect(await state()).toBeNull();expect(await register(leadId,cfg)).toBeNull();expect((await db.query("select * from payment_artifacts")).rows).toEqual([]);
+  await asUser(viewer);expect(await state()).toBeNull();await asUser(alice);await expect(db.query("update payments set status='refunded'")).rejects.toThrow();await expect(db.query("update payment_artifacts set rehearsal_state='simulated'")).rejects.toThrow();
+ });
+});
