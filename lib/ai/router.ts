@@ -15,7 +15,7 @@ export function resolveRoute(tier:Tier,env:Record<string,string|undefined>):Rout
 export type ReviewedPrompt={text:string;reviewedForExternalInference:true};
 export interface ModelAdapter { generate(input:{model:string;system:string;prompt:string}):Promise<string> }
 export async function runModel({tier,prompt,env,adapters}:{tier:Tier;prompt:ReviewedPrompt;env:Record<string,string|undefined>;adapters:Partial<Record<Provider,ModelAdapter>>}){
-  if(!prompt.reviewedForExternalInference||!prompt.text.trim())throw new Error("Reviewed prompt required");
+  if(prompt.reviewedForExternalInference!==true||!prompt.text.trim())throw new Error("Reviewed prompt required");
   const route=resolveRoute(tier,env);const adapter=adapters[route.provider];
   if(!adapter)throw new Error("Provider adapter disabled");
   const text=await adapter.generate({model:route.model,system:GROUNDING_RULES,prompt:prompt.text});

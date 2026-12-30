@@ -46,3 +46,7 @@ Node 24 recommended. Run `npm ci`, `npm run check`, then `npm run dev`. The init
 ## Staging and release
 
 See [consolidated deployment and acceptance plan](docs/DEPLOYMENT_ACCEPTANCE.md) for all 25 local story implementations, owner configuration, engineering gaps, and staging/production gates. No live integrations are active.
+
+## Phase A engineering backlog
+
+See [Phase A task tracker](docs/PHASE_A_TRACKER.md) for independent milestones, blocked tasks and release gates. AI transport code is locally tested but not activated; no existing route sends data to a model provider.
