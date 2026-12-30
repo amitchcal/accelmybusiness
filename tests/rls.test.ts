@@ -1073,3 +1073,65 @@ describe("US-6.4 local GBP review workflow",()=>{
   await asUser(alice);expect(await log({...job,ref:"stale-job"},"f".repeat(64))).toEqual({outcome:"conflict"});await expect(db.query("delete from gbp_events")).rejects.toThrow();
  });
 });
+
+describe("US-7.1 webhook CRM and internal alerts",()=>{
+ const secret="ab".repeat(32),secret2="cd".repeat(32);
+ const hash=async(s:string)=>(await db.query<{h:string}>("select encode(sha256(convert_to($1,'UTF8')),'hex') h",[s])).rows[0].h;
+ const configure=async(w:string,h:string|null,src:string[])=>(await db.query<{r:{outcome:string}|null}>("select public.configure_crm($1,$2,$3::text[]) r",[w,h,src])).rows[0].r;
+ const ingest=async(x:unknown,s=secret,w=wsA)=>(await db.query<{r:{outcome:string}}>("select public.ingest_crm($1,$2,$3::jsonb) r",[w,s,JSON.stringify(x)])).rows[0].r;
+ const state=async(w=wsA)=>(await db.query<{r:import("../lib/crm/model").State|null}>("select public.list_crm($1) r",[w])).rows[0].r;
+ const sample={source:"website",eventId:"demo-job-1",phone:"98765 43210",email:"Demo-CRM@EXAMPLE.TEST",intent:"quote",escalation:"none",utm_source:"demo-campaign",gclid:"fictional-gclid"};
+ it("disabled by default; only owner can configure and no secret exposed in state",async()=>{
+  await asUser(bob,"anon");expect(await ingest(sample)).toEqual({outcome:"unauthorized"});
+  await asUser("30000000-0000-0000-0000-000000000004");expect(await configure(wsA,await hash(secret),["website"])).toBeNull();
+  await asUser(alice);expect(await configure(wsA,await hash(secret),["website","meta","whatsapp","razorpay"])).toEqual({outcome:"ok"});
+  const s=await state();expect(s?.config).toMatchObject({enabled:true,sources:["website","meta","whatsapp","razorpay"]});expect(JSON.stringify(s)).not.toContain(await hash(secret));
+  await expect(db.query("select * from private.crm_config")).rejects.toThrow();
+ });
+ it("rejects wrong secret, malformed phone, unexpected fields and source",async()=>{
+  await asUser(bob,"anon");expect(await ingest(sample,secret2)).toEqual({outcome:"unauthorized"});expect(await ingest(sample,secret,wsB)).toEqual({outcome:"unauthorized"});
+  expect(await ingest({...sample,source:"other"})).toEqual({outcome:"unauthorized"});
+  for(const x of [{...sample,phone:"+447000000000"},{...sample,email:"bad"},{...sample,phone:null,email:null},{...sample,workspaceId:wsB},{...sample,intent:"paid"}])expect(await ingest(x)).toEqual({outcome:"invalid"});
+ });
+ it("creates a normalized lead, scoring JSON, attribution and alert in same transaction",async()=>{
+  await asUser(bob,"anon");expect(await ingest(sample)).toEqual({outcome:"created"});await expect(db.query("select * from public.leads")).rejects.toThrow();
+  await asUser(alice);const s=await state();const lead=s!.leads.find(l=>l.email==="demo-crm@example.test")!;
+  expect(lead).toMatchObject({phone:"+919876543210",score:"hot",stage:"new",utm_source:"demo-campaign",gclid:"fictional-gclid",crm_score_json:{rating:"HOT",points:80,ruleVersion:1},crm_assignee:alice});
+  const event=s!.events.find(e=>e.event_ref===sample.eventId)!;expect(event.outcome).toBe("created");
+  const alert=s!.alerts.find(a=>a.lead_id===lead.id)!;expect(alert.kind).toBe("new_lead");expect(alert.created_at).toBe(event.created_at);
+ });
+ it("replay is idempotent, conflicting event payload rejected, multiple sources deduplicate without losing attribution",async()=>{
+  await asUser(bob,"anon");expect(await ingest(sample)).toEqual({outcome:"duplicate"});expect(await ingest({...sample,intent:"unknown"})).toEqual({outcome:"replay_conflict"});
+  expect(await ingest({...sample,source:"meta",eventId:"meta-demo",phone:"+919876543210",email:"demo-crm@example.test",intent:"consultation",utm_source:"different-campaign"})).toEqual({outcome:"updated"});
+  await asUser(alice);const s=await state();expect(s!.leads.filter(l=>l.phone==="+919876543210")).toHaveLength(1);const lead=s!.leads.find(l=>l.phone==="+919876543210")!;
+  expect(lead).toMatchObject({score:"warm",utm_source:"demo-campaign",crm_assignee:alice,crm_last_source:"meta"});
+  expect(s!.events.find(e=>e.event_ref==="meta-demo")?.attribution.utm_source).toBe("different-campaign");
+  expect(s!.events.filter(e=>e.event_ref===sample.eventId)).toHaveLength(1);
+ });
+ it("round-robin assigns different eligible members; anger/refund calls for human review without contacting anyone",async()=>{
+  await asUser(bob,"anon");expect(await ingest({...sample,source:"whatsapp",eventId:"wa-demo",phone:"09876543211",email:null,intent:"information",escalation:"anger"})).toEqual({outcome:"created"});
+  expect(await ingest({...sample,source:"razorpay",eventId:"rz-demo",phone:null,email:"third-crm@example.test",intent:"unknown",escalation:"refund"})).toEqual({outcome:"created"});
+  await asUser(alice);const s=await state();const a=s!.leads.find(l=>l.phone==="+919876543211")!,b=s!.leads.find(l=>l.email==="third-crm@example.test")!;
+  expect(a.crm_assignee).toBe("30000000-0000-0000-0000-000000000004");expect(b.crm_assignee).toBe("30000000-0000-0000-0000-000000000005");expect(a.crm_needs_human).toBe(true);expect(b.score).toBe("cold");expect(s!.alerts.find(v=>v.lead_id===a.id)?.kind).toBe("human_escalation");
+  expect((await db.query("select opted_in_whatsapp,opted_in_email from public.leads where id=$1",[a.id])).rows[0]).toEqual({opted_in_whatsapp:false,opted_in_email:false});
+ });
+ it("does not merge conflicting identities or overwrite a known identifier",async()=>{
+  await asUser(bob,"anon");expect(await ingest({...sample,eventId:"conflict-two",phone:"+919876543211"})).toEqual({outcome:"identity_conflict"});expect(await ingest({...sample,eventId:"conflict-two",phone:"+919876543211"})).toEqual({outcome:"identity_conflict"});
+  expect(await ingest({...sample,eventId:"conflict-email",email:"other-crm@example.test"})).toEqual({outcome:"identity_conflict"});
+  await asUser(alice);const s=await state();expect(s!.alerts.filter(v=>v.kind==="identity_conflict")).toHaveLength(2);expect(s!.leads.find(l=>l.phone==="+919876543210")?.email).toBe("demo-crm@example.test");
+ });
+ it("tenant-scoped pipeline movement and alert acknowledgement; direct writes prohibited",async()=>{
+  await asUser(alice);const s=await state();const lead=s!.leads.find(l=>l.phone==="+919876543210")!,alert=s!.alerts.find(a=>a.lead_id===lead.id)!;
+  const move=async(expected:string)=>(await db.query<{r:unknown}>("select public.move_crm_lead($1,$2,$3,'contacted') r",[wsA,lead.id,expected])).rows[0].r;
+  const ack=async()=>(await db.query<{r:unknown}>("select public.ack_crm_alert($1,$2) r",[wsA,alert.id])).rows[0].r;
+  await asUser(bob);expect(await state()).toBeNull();expect(await move("new")).toBeNull();expect(await ack()).toBeNull();expect((await db.query("select * from crm_ingest_events")).rows).toEqual([]);
+  await asUser(viewer);expect(await state()).toBeNull();
+  await asUser(alice);expect(await move("new")).toEqual({outcome:"ok"});expect(await move("new")).toEqual({outcome:"conflict"});expect(await ack()).toEqual({outcome:"ok"});expect(await ack()).toEqual({outcome:"ok"});
+  await expect(db.query("update public.leads set stage='won'")).rejects.toThrow();
+ });
+ it("rotates and revokes secrets, rejects disabled sources",async()=>{
+  await asUser(alice);expect(await configure(wsA,await hash(secret2),["website"])).toEqual({outcome:"ok"});
+  await asUser(bob,"anon");expect(await ingest(sample,secret)).toEqual({outcome:"unauthorized"});expect(await ingest({...sample,source:"meta"},secret2)).toEqual({outcome:"unauthorized"});expect(await ingest(sample,secret2)).toEqual({outcome:"duplicate"});
+  await asUser(alice);expect(await configure(wsA,null,[])).toEqual({outcome:"ok"});await asUser(bob,"anon");expect(await ingest(sample,secret2)).toEqual({outcome:"unauthorized"});
+ });
+});

@@ -9,7 +9,7 @@ Baseline: 29 December 2026. Recovered 25 user stories across 8 epics; no prior a
 | 2 Research, offers, funnels, pages | Local implementation complete | US-3.1–3.3 and US-4.1–4.3; hosted acceptance pending. |
 | 3 Paid acquisition | Local implementation complete | US-5.1–5.3; hosted and live platform acceptance pending. |
 | 4 SEO/GEO/content | Local implementation complete | US-6.1–6.4; hosted and live platform acceptance pending. |
-| 5 CRM/automation/payments | Pending | US-7.1–7.4 |
+| 5 CRM/automation/payments | In progress | US-7.1 local implementation; US-7.2–7.4 pending. |
 | 6 Analytics/reporting/QA | Pending | US-8.1–8.2 |
 
 ## Phase 0 verification
@@ -166,3 +166,11 @@ See docs/FOUNDATION.md for design decisions, assumptions, and pending checks.
 - 262 automated tests passed (11 new), strict TypeScript, production build and four HTTP smoke checks passed. US-6.3 GitHub Actions CI passed. Chromium executable still unavailable.
 - Actual Google APIs, directory and photo verification, review-link ownership, consent validation and revocation, event/CRM integration, Tier 3 inference, live send-time compliance/freshness checks, hosted Auth/PostgREST and interactive browser acceptance pending. Epic 6 locally implemented, not production accepted.
 - Next: US-7.1 Universal Webhook Receiver & Multi-Source Lead CRM.
+
+## US-7.1: Universal webhook receiver and multi-source lead CRM (local implementation)
+- Default-disabled Next.js webhook route, per-workspace owner-created 256-bit secret stored only as SHA-256 hash, rotation/revocation and strict source allowlist. Database RPC independently verifies secret, serialized workspace writes, normalized bounded JSON contract for website/Meta/WhatsApp/Razorpay lead events; no native provider trust or payment confirmation.
+- India mobile/email normalization, workspace-unique indexes, idempotent source/event ID and exact normalized hash, manual identity conflict alert instead of unsafe merges, immutable attribution and score history. Existing identifiers, first-known attribution per field, consent, stage and eligible assignee preserved on upsert.
+- Deterministic HOT/WARM/COLD JSON scores, stable member round-robin, sticky [HUMAN] flags for explicitly supplied anger/refund category, tenant-scoped six-stage visual pipeline, optimistic move, local internal alert and acknowledgement. Alert created atomically with event; interactive client refresh every 15 seconds. No external notifications or outbound actions.
+- 274 automated checks passed (12 new), strict TypeScript, production build and five HTTP smoke checks passed. US-6.4 GitHub Actions CI passed. Chromium executable unavailable.
+- Actual provider signature adapters/n8n, abuse and rate limits, secure deployment/log redaction, privacy retention/deletion and consent verification, hosted Auth/PostgREST, production concurrency, manual identity resolution, sales roster, Tier 3 inference and live alert delivery within 60 seconds pending. Default disabled; no live data/connection.
+- Next: US-7.2 Compliant 7-Touch Omnichannel Follow-Up Drip & AI Front Desk.
